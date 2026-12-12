@@ -1,0 +1,45 @@
+.gitignore
+  s_d3b14ef4bbc3a1::t_7b4af40ef99318 1-7
+LICENSE
+  s_d3b14ef4bbc3a1::t_8dc5cec03b35b5 1-21
+README.md
+  s_d3b14ef4bbc3a1::t_2bce49aa83a9f6 1-41
+bin/explain-code-changes.cjs
+  s_d3b14ef4bbc3a1::t_844efcf2ffc5bc 1-96
+docs/example.html
+  s_d3b14ef4bbc3a1::t_e02d0fd9455f36 1-219
+docs/index.html
+  s_d3b14ef4bbc3a1::t_47f6ef010697fc 1-223
+package.json
+  s_d3b14ef4bbc3a1::t_69bc899a374dbe 1-42
+skill/SKILL.md
+  s_d3b14ef4bbc3a1::t_13eab15ff8ea37 1-35
+skill/agents/openai.yaml
+  s_d3b14ef4bbc3a1::t_1a3cf0f730b99e 1-4
+skill/assets/report.html
+  s_d3b14ef4bbc3a1::t_e776ccb53cf80b 1-203
+skill/references/report.md
+  s_d3b14ef4bbc3a1::t_7f174739616ccb 1-48
+skill/references/scope.md
+  s_d3b14ef4bbc3a1::t_92692c0e05bbd0 1-45
+skill/scripts/collect.py
+  s_d3b14ef4bbc3a1::t_82d81a6bbd7461 1-568
+skill/scripts/render.py
+  s_d3b14ef4bbc3a1::t_6298a8c6114e28 1-507
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "573db37a54bbfcee4a53ea04bfbc400bf09a53da",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
