@@ -1,31 +1,35 @@
 # Explain Code Changes
 
-把一次代码变更交给 Codex，得到逐行讲解的离线 HTML。每个片段都有文件、方法、前后行号和附近代码，可以点击改动行查看写法背后的原因。
+一个可在支持 Agent Skills 的客户端中使用的代码解释 Skill。按逻辑块讲清关键改动的原因和实际影响，生成带文件、方法、旧新行号及附近代码的离线 HTML。
 
 [一页式使用指南](https://mqguer.github.io/explain-code-changes/) · [试读示例报告](https://mqguer.github.io/explain-code-changes/example.html) · [npm 安装包](https://www.npmjs.com/package/@gagerain/explain-code-changes)
 
 ## 安装
 
-通过 npm 安装需要 Node.js 18 或更新版本。
+通过 npm 安装需要 Node.js 18 或更新版本。默认安装到 `~/.agents/skills/explain-code-changes`。
 
 ```sh
 npx --yes --registry=https://registry.npmjs.org @gagerain/explain-code-changes install
 ```
 
-也可以从 GitHub 获取源码，再用同一个安装命令入口安装。
+需要装进指定客户端的目录时，选择对应的 `--agent`，或用 `--skills-dir` 给出该客户端的 Skill 目录。
 
 ```sh
-git clone --depth 1 https://github.com/MQguer/explain-code-changes.git
-node explain-code-changes/bin/explain-code-changes.cjs install
+npx --yes @gagerain/explain-code-changes install --agent claude-code
+npx --yes @gagerain/explain-code-changes install --agent codex
+npx --yes @gagerain/explain-code-changes install --agent cursor
+npx --yes @gagerain/explain-code-changes install --skills-dir /path/to/skills
 ```
 
-安装位置是 `$CODEX_HOME/skills/explain-code-changes`。未设置 `CODEX_HOME` 时使用 `~/.codex/skills/explain-code-changes`。手动安装可把完整的 `skill/` 目录复制到该位置。使用 `~/.agents/skills` 的 Codex 环境，可以给安装命令加 `--codex-home "$HOME/.agents"`。运行 Skill 需要 Codex、Git 和 Python 3.9 或更新版本。
+升级时在原来的安装命令末尾加 `--update`，安装器会备份旧版本。已有 Codex 安装命令中的 `--codex-home DIR` 仍可使用。
 
-## 在 Codex 中调用
+也可以下载或克隆 GitHub 仓库，将完整的 [`skills/explain-code-changes`](skills/explain-code-changes) 目录复制到客户端的 Skill 目录。运行时需要支持 Agent Skills 的客户端和 Python 3.9 或更新版本。从 Git 仓库取变更时需要 Git。
 
-打开目标项目，在新对话中输入：
+## 调用
 
-> 用 `$explain-code-changes` 逐行解释当前所有未提交改动，生成 HTML，默认使用阅读优先视图。
+在目标项目的对话中描述要解释的范围和细致程度。客户端支持 Skill 选择器时，也可先选中 `explain-code-changes`。
+
+> 用 explain-code-changes 解释当前所有未提交改动。按逻辑块讲清行为变化，生成 HTML，默认使用阅读优先视图。
 
 | 范围 | 输入示例 |
 | --- | --- |
@@ -34,7 +38,9 @@ node explain-code-changes/bin/explain-code-changes.cjs install
 | 选定提交 | 逐次解释 `a1b2c3d` 和 `e4f5a6b`。 |
 | 用户指定 | 解释 `src/parser.py` 第 12 到 35 行，或比较其在两个版本间的变化。 |
 
-HTML 内置并排对照、统一差异和阅读优先三种视图。生成前校验每个新增或删除行是否有说明，注释、空行、标点也包含在内。能回查的原因会注明依据，推测会标明。
+报告默认按逻辑块解释运行行为、关键条件、数据变化和异常路径，有证据时标明依据，推测出的动机也会标明。常规导入、服务装配、例行测试和文档改动可以合并或折叠，报告仍列出这些改动，展开即可核对完整差异。需要更细时，可以要求展开某一块，或逐行解释指定范围。
+
+HTML 内置并排对照、统一差异和阅读优先三种视图。
 
 ## 许可证
 

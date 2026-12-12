@@ -8,7 +8,7 @@ const { files } = require("../package.json");
 
 const packageRoot = path.resolve(__dirname, "..");
 const skillName = "explain-code-changes";
-const skillPrefix = "skill/";
+const skillPrefix = `skills/${skillName}/`;
 const bundledFiles = files
   .filter((entry) => entry.startsWith(skillPrefix))
   .map((entry) => ({
@@ -36,8 +36,42 @@ function isUnchangedInstall(destination, stat) {
   });
 }
 
-function install(codexHome) {
-  const skillsDirectory = path.join(codexHome, "skills");
+function isMatchingSkill(destination, stat) {
+  const entrypoint = path.join(destination, "SKILL.md");
+  if (!stat.isDirectory() || !statIfPresent(entrypoint)?.isFile()) return false;
+  const sections = readFileSync(entrypoint, "utf8").split(/^---\s*$/m, 3);
+  return sections.length === 3 && !sections[0].trim() &&
+    /^name:[ \t]*explain-code-changes[ \t]*\r?$/m.test(sections[1]);
+}
+
+function replaceWithBackup(stage, destination, skillsDirectory) {
+  const prefix = path.join(path.dirname(skillsDirectory), `.${skillName}-backup-`);
+  const backupDirectory = mkdtempSync(prefix);
+  const backup = path.join(backupDirectory, skillName);
+  try {
+    renameSync(destination, backup);
+  } catch (error) {
+    rmSync(backupDirectory, { recursive: true, force: true });
+    throw error;
+  }
+  try {
+    renameSync(stage, destination);
+  } catch (error) {
+    if (!statIfPresent(destination)) {
+      try {
+        renameSync(backup, destination);
+      } catch (restoreError) {
+        throw new Error(`Install failed: ${error.message}. Backup at ${backup}. Restore failed: ${restoreError.message}`);
+      }
+      rmSync(backupDirectory, { recursive: true, force: true });
+      throw error;
+    }
+    throw new Error(`Install failed: ${error.message}. Backup at ${backup}.`);
+  }
+  return backup;
+}
+
+function install(skillsDirectory, update) {
   const destination = path.join(skillsDirectory, skillName);
   const existing = statIfPresent(destination);
 
@@ -46,7 +80,12 @@ function install(codexHome) {
       console.log(`Skill already installed at ${destination}`);
       return;
     }
-    throw new Error(`An existing skill differs at ${destination}. Move it aside before installing this version.`);
+    if (!update) {
+      throw new Error(`An existing skill differs at ${destination}. Use --update to install this version and keep a backup.`);
+    }
+    if (!isMatchingSkill(destination, existing)) {
+      throw new Error(`The existing entry at ${destination} is not an identifiable ${skillName} skill. Choose a different skills directory.`);
+    }
   }
 
   mkdirSync(skillsDirectory, { recursive: true });
@@ -57,7 +96,12 @@ function install(codexHome) {
       mkdirSync(path.dirname(target), { recursive: true });
       copyFileSync(source, target);
     }
-    renameSync(stage, destination);
+    if (existing) {
+      const backup = replaceWithBackup(stage, destination, skillsDirectory);
+      console.log(`Backed up existing skill to ${backup}`);
+    } else {
+      renameSync(stage, destination);
+    }
   } finally {
     rmSync(stage, { recursive: true, force: true });
   }
@@ -65,8 +109,47 @@ function install(codexHome) {
 }
 
 function printHelp() {
-  console.log("Usage: explain-code-changes install [--codex-home DIR]");
-  console.log("Installs the skill into the skills directory under CODEX_HOME (default: ~/.codex).");
+  console.log("Usage: explain-code-changes install [--agent codex|claude-code|cursor | --skills-dir DIR | --codex-home DIR] [--update]");
+  console.log("Default skills directory: ~/.agents/skills");
+  console.log("--update keeps a backup of an existing copy of this skill before replacing it.");
+}
+
+function parseInstallArgs(args) {
+  const targets = new Set(["--agent", "--skills-dir", "--codex-home"]);
+  let target;
+  let value;
+  let update = false;
+  for (let index = 0; index < args.length; index++) {
+    const option = args[index];
+    if (option === "--update" && !update) {
+      update = true;
+      continue;
+    }
+    if (targets.has(option) && !target && args[index + 1]?.trim() && !args[index + 1].startsWith("--")) {
+      target = option;
+      value = args[++index];
+      continue;
+    }
+    throw new Error(`Invalid install option ${option}. Use explain-code-changes --help for usage.`);
+  }
+  return { target, value, update };
+}
+
+function resolveSkillsDirectory(target, value) {
+  if (target === "--skills-dir") return path.resolve(value);
+  if (target === "--codex-home") return path.resolve(value, "skills");
+  if (!target) return path.join(homedir(), ".agents", "skills");
+
+  switch (value) {
+    case "codex":
+      return path.resolve(process.env.CODEX_HOME || path.join(homedir(), ".codex"), "skills");
+    case "claude-code":
+      return path.join(homedir(), ".claude", "skills");
+    case "cursor":
+      return path.join(homedir(), ".cursor", "skills");
+    default:
+      throw new Error(`Unknown agent ${value}. Use codex, claude-code, cursor, or --skills-dir DIR.`);
+  }
 }
 
 function main(args) {
@@ -79,13 +162,12 @@ function main(args) {
     return;
   }
 
-  const hasCustomHome = args.length === 3 && args[1] === "--codex-home" && args[2].trim();
-  if (args[0] !== "install" || (args.length !== 1 && !hasCustomHome)) {
+  if (args[0] !== "install") {
     throw new Error("Use explain-code-changes --help for usage.");
   }
 
-  const codexHome = hasCustomHome ? args[2] : process.env.CODEX_HOME || path.join(homedir(), ".codex");
-  install(path.resolve(codexHome));
+  const { target, value, update } = parseInstallArgs(args.slice(1));
+  install(resolveSkillsDirectory(target, value), update);
 }
 
 try {

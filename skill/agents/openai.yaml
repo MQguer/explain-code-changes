@@ -1,4 +1,0 @@
-interface:
-  display_name: "代码变更逐行解释"
-  short_description: "将工作区、ChangeList 和提交逐行解释为可切换视图的 HTML"
-  default_prompt: "用 $explain-code-changes 逐行解释当前所有未提交改动，生成 HTML 报告。"

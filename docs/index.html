@@ -3,9 +3,9 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="description" content="Explain Code Changes 是一个 Codex Skill。按工作区、ChangeList、提交或指定范围生成可逐行对照的 HTML 报告。">
+  <meta name="description" content="Explain Code Changes 是一个通用 Agent Skill。按逻辑块解释关键代码变更，生成可离线对照的 HTML 报告。">
   <meta name="theme-color" content="#f7f8fc">
-  <title>Explain Code Changes · 逐行解释代码变更</title>
+  <title>Explain Code Changes · 解释代码变更</title>
   <style>
     :root {
       color-scheme: light dark;
@@ -113,8 +113,8 @@
   <main id="top" class="container">
     <section class="hero" aria-labelledby="page-title">
       <div>
-        <h1 id="page-title">逐行解释代码变更</h1>
-        <p class="lead">在 Codex 中选定一组改动，生成一份可以离线打开的 HTML。对着旧版和新版代码，读懂每一行为什么这样写，以及它在项目里会产生什么影响。</p>
+        <h1 id="page-title">按逻辑块解释代码变更</h1>
+        <p class="lead">选定一组改动，让 Agent 结合项目代码讲清关键逻辑为什么变、运行时会发生什么。结果是一份可离线打开的 HTML，带旧新代码、方法位置和附近上下文。</p>
         <div class="links">
           <a class="action primary" href="#install">安装 Skill</a>
           <a class="action" href="#example">试读报告</a>
@@ -122,10 +122,10 @@
       </div>
       <div class="prompt-card">
         <div class="title-bar">
-          <h2>在 Codex 中调用</h2>
+          <h2>在 Agent 对话中调用</h2>
           <button class="copy" type="button" data-copy="example-prompt" hidden>复制提示词</button>
         </div>
-        <p id="example-prompt" class="prompt">用 $explain-code-changes 逐行解释当前所有未提交改动，生成 HTML，默认用阅读优先视图。</p>
+        <p id="example-prompt" class="prompt">用 explain-code-changes 解释当前所有未提交改动。按逻辑块讲清行为变化，生成 HTML，默认使用阅读优先视图。</p>
       </div>
     </section>
 
@@ -134,9 +134,9 @@
         <h2 id="example-title">交互式报告示例</h2>
         <a href="./example.html" class="action">打开完整报告</a>
       </div>
-      <p class="section-copy">试试切换<strong>并排对照</strong>、<strong>统一差异</strong>和<strong>阅读优先</strong>，再点红绿行号查看解释。示例使用两个修改同一文件的 ChangeList。</p>
-      <iframe class="preview" src="./example.html" title="投递队列改动逐行解释示例" loading="lazy" sandbox="allow-scripts"></iframe>
-      <p class="section-copy">每段有文件、方法和附近的旧新代码，可附关联片段。每条增删行都要有说明，注释、空行和改名也计入覆盖。能查到的理由写明依据，推断出的动机标为「推测」。</p>
+      <p class="section-copy">试试切换<strong>并排对照</strong>、<strong>统一差异</strong>和<strong>阅读优先</strong>，查看哪些改动会改变实际行为。</p>
+      <iframe class="preview" src="./example.html" title="按逻辑块解释代码变更的报告示例" loading="lazy" sandbox="allow-scripts"></iframe>
+      <p class="section-copy">常规导入、服务装配、例行测试和文档改动可合并或折叠。所有变更仍可在报告中核对，展开即可看完整差异。写法的理由有依据时会标明，推测出的动机也会标明。需要时可单独要求某一块或指定范围的逐行说明。</p>
     </section>
 
     <section id="scope" class="block" aria-labelledby="scope-title">
@@ -162,8 +162,8 @@
     </section>
 
     <section id="install" class="block" aria-labelledby="install-title">
-      <h2 id="install-title">安装到 Codex</h2>
-      <p class="section-copy">生成报告需要 Git 和 Python 3.9 或更新版本。Node.js 和 npm 用于 npm 安装方式。</p>
+      <h2 id="install-title">安装 Agent Skill</h2>
+      <p class="section-copy">适用于支持 Agent Skills 的客户端。生成报告需要 Git 和 Python 3.9 或更新版本，通过 npm 安装需要 Node.js 18 或更新版本。</p>
       <div class="install-grid">
         <article class="install-card">
           <div class="title-bar">
@@ -171,18 +171,15 @@
             <button class="copy" type="button" data-copy="npm-command" hidden>复制命令</button>
           </div>
           <pre><code id="npm-command">npx --yes --registry=https://registry.npmjs.org @gagerain/explain-code-changes install</code></pre>
-          <p class="install-help">安装目录为 <code>${CODEX_HOME:-$HOME/.codex}/skills/explain-code-changes</code>。</p>
+          <p class="install-help">默认安装到 <code>~/.agents/skills/explain-code-changes</code>。可以使用 <code>--agent</code> 选择 Claude Code、Codex 或 Cursor，也可以用 <code>--skills-dir DIR</code> 指定目录。升级加 <code>--update</code>，会先备份旧版本。</p>
         </article>
         <article class="install-card">
           <div class="title-bar">
             <h3>GitHub 源码</h3>
             <button class="copy" type="button" data-copy="git-command" hidden>复制命令</button>
           </div>
-          <pre><code id="git-command">git clone --depth 1 https://github.com/MQguer/explain-code-changes.git
-dest="${CODEX_HOME:-$HOME/.codex}/skills/explain-code-changes"
-mkdir -p "$(dirname "$dest")"
-test ! -e "$dest" &amp;&amp; test ! -L "$dest" &amp;&amp; cp -R explain-code-changes/skill "$dest"</code></pre>
-          <p class="install-help">安装后，在目标项目的新 Codex 对话中使用 <code>$explain-code-changes</code>。</p>
+          <pre><code id="git-command">git clone --depth 1 https://github.com/MQguer/explain-code-changes.git</code></pre>
+          <p class="install-help">将 <code>skills/explain-code-changes</code> 整个目录复制到客户端的 Skill 目录。打开目标项目，在对话中调用 <code>explain-code-changes</code>。</p>
         </article>
       </div>
       <p id="copy-feedback" class="section-copy" role="status" hidden></p>

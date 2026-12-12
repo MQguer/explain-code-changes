@@ -3,6 +3,7 @@
 
 import argparse
 from collections import Counter
+from dataclasses import dataclass
 from html import escape
 from itertools import groupby, zip_longest
 import json
@@ -21,7 +22,34 @@ ROW_LABELS = {
     "context": (" ", "上下文"),
     "selected": ("•", "选中"),
 }
+OMISSION_LABELS = {
+    "imports": "导入调整",
+    "service-wiring": "服务装配",
+    "tests": "测试改动",
+    "docs": "文档改动",
+    "formatting": "格式调整",
+}
 SAFE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+
+
+@dataclass
+class SnapshotIndex:
+    files: dict
+    hunks: dict
+    rows: dict
+    events: list
+
+
+@dataclass
+class Explanation:
+    anchor: str
+    text: str
+
+
+@dataclass
+class Coverage:
+    explained: dict
+    omitted: dict
 
 
 def unique_object(pairs):
@@ -84,14 +112,14 @@ def validate_snapshot(snapshot):
         string_value(note, "notes[]")
 
     used_ids = set()
-    hunk_ids = []
-    explanation_ids = []
+    index = SnapshotIndex({}, {}, {}, [])
     for group in list_value(snapshot.get("groups"), "groups"):
         object_value(group, "变更组")
         for field in ("label", "old_ref", "new_ref"):
             string_value(group.get(field), f"变更组.{field}")
         for file in list_value(group.get("files"), "变更组.files"):
             identifier = claim_id(object_value(file, "文件"), "文件", used_ids)
+            file_items = index.files[identifier] = []
             if "old_path" not in file or "new_path" not in file:
                 raise ValueError(f"{identifier} 缺少 old_path 或 new_path 字段")
             paths = [file["old_path"], file["new_path"]]
@@ -105,11 +133,12 @@ def validate_snapshot(snapshot):
             for event in list_value(file.get("events"), f"{identifier}.events"):
                 event_id = claim_id(object_value(event, "文件事件"), "文件事件", used_ids)
                 string_value(event.get("detail"), f"{event_id}.detail", nonblank=True)
-                explanation_ids.append(event_id)
+                file_items.append(event_id)
+                index.events.append(event_id)
 
             for hunk in list_value(file.get("hunks"), f"{identifier}.hunks"):
                 hunk_id = claim_id(object_value(hunk, "片段"), "片段", used_ids)
-                hunk_ids.append(hunk_id)
+                hunk_items = index.hunks[hunk_id] = []
                 string_value(hunk.get("hint"), f"{hunk_id}.hint")
                 string_value(hunk.get("header"), f"{hunk_id}.header")
                 for row in list_value(hunk.get("rows"), f"{hunk_id}.rows"):
@@ -134,51 +163,112 @@ def validate_snapshot(snapshot):
                     if "note" in row:
                         string_value(row["note"], f"{row_id}.note")
                     if kind != "context":
-                        explanation_ids.append(row_id)
-    return hunk_ids, explanation_ids
+                        hunk_items.append(row_id)
+                        index.rows[row_id] = hunk_id
+                file_items.extend(hunk_items)
+    return index
 
 
-def check_keys(mapping, expected, name):
-    object_value(mapping, name)
-    missing = [key for key in expected if key not in mapping]
-    unexpected = sorted(mapping.keys() - set(expected))
-    messages = []
-    for label, keys in (("缺少", missing), ("未知", unexpected)):
-        if keys:
-            preview = ", ".join(repr(key) for key in keys[:20])
-            messages.append(f"{label} {len(keys)} 项 ({preview})")
-    return [f"{name} {message}" for message in messages]
+def listed_ids(ids):
+    return ", ".join(repr(identifier) for identifier in sorted(ids)[:20])
 
 
-def validate_analysis(analysis, hunk_ids, explanation_ids):
-    object_value(analysis, "分析")
-    errors = check_keys(analysis.get("hunks"), hunk_ids, "hunks")
-    errors += check_keys(analysis.get("explanations"), explanation_ids, "explanations")
-    if errors:
-        raise ValueError("；".join(errors))
-    for field in ("title", "summary"):
-        string_value(analysis.get(field), field, nonblank=True)
-    for identifier, explanation in analysis["explanations"].items():
-        string_value(explanation, f"explanations.{identifier}", nonblank=True)
-    for identifier, hunk in analysis["hunks"].items():
+def claim_coverage(owners, identifier, field):
+    if identifier in owners:
+        raise ValueError(f"{identifier} 被重复覆盖 ({owners[identifier]}, {field})")
+    owners[identifier] = field
+
+
+def validate_annotations(annotations, index, explained):
+    unknown = annotations.keys() - index.hunks.keys()
+    if unknown:
+        raise ValueError(f"hunks 含未知片段 ID ({listed_ids(unknown)})")
+    required = {index.rows[identifier] for identifier in explained if identifier in index.rows}
+    missing = required - annotations.keys()
+    if missing:
+        raise ValueError(f"hunks 缺少 {len(missing)} 项定位 ({listed_ids(missing)})")
+    for identifier, hunk in annotations.items():
         prefix = f"hunks.{identifier}"
         object_value(hunk, prefix)
-        for field in ("location", "overview"):
-            string_value(hunk.get(field), f"{prefix}.{field}", nonblank=True)
-        if "evidence" in hunk:
-            string_value(hunk["evidence"], f"{prefix}.evidence")
+        string_value(hunk.get("location"), f"{prefix}.location", nonblank=True)
+        for field in ("overview", "evidence"):
+            if field in hunk:
+                string_value(hunk[field], f"{prefix}.{field}")
         for snippet in list_value(hunk.get("related", []), f"{prefix}.related"):
             object_value(snippet, f"{prefix}.related[]")
             for field in ("label", "source", "code"):
                 string_value(snippet.get(field), f"{prefix}.related[].{field}", nonblank=True)
 
 
-def outline(hunk_ids, explanation_ids):
+def validate_analysis(analysis, index):
+    object_value(analysis, "分析")
+    for field in ("title", "summary"):
+        string_value(analysis.get(field), field, nonblank=True)
+    owners = {}
+    coverage = Coverage({}, {})
+    leaves = index.rows.keys() | set(index.events)
+    for number, block in enumerate(list_value(analysis.get("blocks", []), "blocks"), start=1):
+        field = f"blocks[{number}]"
+        object_value(block, field)
+        ids = list_value(block.get("ids"), f"{field}.ids")
+        if not ids:
+            raise ValueError(f"{field}.ids 至少需要一条变更行或指定行")
+        body = string_value(block.get("text"), f"{field}.text", nonblank=True)
+        hunk_ids = set()
+        for identifier in ids:
+            string_value(identifier, f"{field}.ids[]", nonblank=True)
+            if identifier not in index.rows:
+                raise ValueError(f"{field} 包含未知或不可解释的代码行 ID {identifier!r}")
+            claim_coverage(owners, identifier, field)
+            hunk_ids.add(index.rows[identifier])
+        if len(hunk_ids) != 1:
+            raise ValueError(f"{field} 的行必须属于同一个片段")
+        explanation = Explanation(f"explain-{ids[0]}", body)
+        coverage.explained.update(dict.fromkeys(ids, explanation))
+
+    for identifier, body in object_value(analysis.get("explanations", {}), "explanations").items():
+        field = f"explanations.{identifier}"
+        if identifier not in leaves:
+            raise ValueError(f"{field} 包含未知或不可解释的行或事件 ID")
+        claim_coverage(owners, identifier, field)
+        coverage.explained[identifier] = Explanation(
+            f"explain-{identifier}", string_value(body, field, nonblank=True)
+        )
+
+    for identifier, category in object_value(analysis.get("omissions", {}), "omissions").items():
+        field = f"omissions.{identifier}"
+        string_value(category, field, nonblank=True)
+        if category not in OMISSION_LABELS:
+            raise ValueError(f"{field} 的类别无效 ({category!r})")
+        if identifier in index.files:
+            targets = index.files[identifier]
+        elif identifier in index.hunks:
+            targets = index.hunks[identifier]
+        elif identifier in leaves:
+            targets = [identifier]
+        else:
+            raise ValueError(f"{field} 包含未知或不可记录的文件、片段、行或事件 ID")
+        if not targets:
+            raise ValueError(f"{field} 没有可记录的行或文件事件")
+        for target in targets:
+            claim_coverage(owners, target, field)
+            coverage.omitted[target] = category
+
+    missing = leaves - owners.keys()
+    if missing:
+        raise ValueError(f"覆盖缺少 {len(missing)} 项变更行或文件事件 ({listed_ids(missing)})")
+    validate_annotations(object_value(analysis.get("hunks", {}), "hunks"), index, coverage.explained)
+    return coverage
+
+
+def outline(index):
     return {
         "title": "",
         "summary": "",
-        "hunks": {identifier: {"location": "", "overview": ""} for identifier in hunk_ids},
-        "explanations": {identifier: "" for identifier in explanation_ids},
+        "hunks": {identifier: {"location": ""} for identifier, ids in index.hunks.items() if ids},
+        "blocks": [{"ids": ids, "text": ""} for ids in index.hunks.values() if ids],
+        "explanations": {identifier: "" for identifier in index.events},
+        "omissions": {},
     }
 
 
@@ -214,7 +304,7 @@ def report_toc(groups):
     return '<p class="empty-state">所选范围没有文件变更。</p>'
 
 
-def report_stats(groups):
+def report_stats(groups, coverage):
     counts = Counter()
     for group in groups:
         for file in group["files"]:
@@ -227,9 +317,9 @@ def report_stats(groups):
         if counts[kind]:
             stats.append((counts[kind], label))
     badges = "".join(f'<span class="stat"><strong>{number}</strong> {label}</span>' for number, label in stats)
-    total = sum(counts[kind] for kind in ("add", "delete", "selected", "event"))
-    if total:
-        badges += f'<span class="stat">已说明 <strong>{total} / {total}</strong></span>'
+    if coverage.explained or coverage.omitted:
+        badges += f'<span class="stat">已说明 <strong>{len(coverage.explained)}</strong> 项</span>'
+        badges += f'<span class="stat">仅记录 <strong>{len(coverage.omitted)}</strong> 项</span>'
     return badges
 
 
@@ -254,24 +344,34 @@ def group_refs(group):
     return ""
 
 
-def line_cell(row, side, view):
+def line_cell(row, side, view, coverage):
     number = row[side] if row is not None else None
     if number is None:
         return '<td class="diff-line is-empty"></td>'
     kind = row["kind"]
     label = ROW_LABELS[kind][1]
-    link = (
+    actionable = (
         kind == "add" and side == "new"
         or kind == "delete" and side == "old"
         or kind == "selected" and (side == "new" or row["new"] is None)
     )
     value = str(number)
     anchor = ""
-    if link:
+    recorded = ""
+    if actionable:
         identifier = row["id"]
-        anchor = f' id="diff-{view}-{identifier}"'
-        value = f'<a href="#explain-{identifier}" aria-label="查看{label}行 {number} 的说明">{number}</a>'
-    return f'<td{anchor} class="diff-line is-{kind}">{value}</td>'
+        explanation = coverage.explained.get(identifier)
+        if explanation:
+            anchor = f' id="diff-{view}-{identifier}"'
+            value = f'<a href="#{explanation.anchor}" aria-label="查看{label}行 {number} 的说明">{number}</a>'
+        else:
+            category = OMISSION_LABELS[coverage.omitted[identifier]]
+            recorded = " is-recorded"
+            value = (
+                f'<span title="仅记录 · {category}">{number}'
+                f'<span class="sr-only">，仅记录，{category}</span></span>'
+            )
+    return f'<td{anchor} class="diff-line is-{kind}{recorded}">{value}</td>'
 
 
 def code_cell(row):
@@ -302,12 +402,12 @@ def split_rows(rows):
                 )
 
 
-def report_diff(rows, source_only):
+def report_diff(rows, source_only, coverage):
     if not rows:
         return ""
     if source_only:
         source = "".join(
-            f'<tr class="is-{row["kind"]}">{line_cell(row, "new", "source")}{code_cell(row)}</tr>'
+            f'<tr class="is-{row["kind"]}">{line_cell(row, "new", "source", coverage)}{code_cell(row)}</tr>'
             for row in rows
         )
         return (
@@ -317,13 +417,13 @@ def report_diff(rows, source_only):
             f'<tbody>{source}</tbody></table></div>'
         )
     split = "".join(
-        f'<tr>{line_cell(left, "old", "split")}{code_cell(left)}'
-        f'{line_cell(right, "new", "split")}{code_cell(right)}</tr>'
+        f'<tr>{line_cell(left, "old", "split", coverage)}{code_cell(left)}'
+        f'{line_cell(right, "new", "split", coverage)}{code_cell(right)}</tr>'
         for left, right in split_rows(rows)
     )
     unified = "".join(
-        f'<tr class="is-{row["kind"]}">{line_cell(row, "old", "unified")}'
-        f'{line_cell(row, "new", "unified")}{code_cell(row)}</tr>'
+        f'<tr class="is-{row["kind"]}">{line_cell(row, "old", "unified", coverage)}'
+        f'{line_cell(row, "new", "unified", coverage)}{code_cell(row)}</tr>'
         for row in rows
     )
     return (
@@ -338,34 +438,61 @@ def report_diff(rows, source_only):
     )
 
 
-def report_explanations(rows, explanations, source_only):
-    entries = []
+def line_ranges(numbered):
+    if not numbered:
+        return
+    start, identifier = numbered[0]
+    end = start
+    for number, row_id in numbered[1:]:
+        if number == end + 1:
+            end = number
+        else:
+            yield (str(start) if start == end else f"{start}–{end}"), identifier
+            start = end = number
+            identifier = row_id
+    yield (str(start) if start == end else f"{start}–{end}"), identifier
+
+
+def explanation_links(rows, source_only):
+    labels = (
+        ("delete", "old", "− 旧"),
+        ("add", "new", "+ 新"),
+        ("selected", "old", "• 旧"),
+        ("selected", "new", "• 选中" if source_only else "• 新"),
+    )
     views = ("source",) if source_only else ("split", "unified")
+    links = []
+    for kind, side, label in labels:
+        numbered = sorted(
+            (row[side], row["id"]) for row in rows if row["kind"] == kind and row[side] is not None
+        )
+        for span, identifier in line_ranges(numbered):
+            value = f"{label} {span}"
+            links.extend(
+                f'<a class="line-back line-back-{view} is-{kind}" href="#diff-{view}-{identifier}"'
+                f' aria-label="返回代码行 {value}">{value}</a>'
+                for view in views
+            )
+    return "".join(links)
+
+
+def report_explanations(rows, coverage, source_only):
+    blocks = {}
     for row in rows:
-        kind = row["kind"]
-        if kind == "context":
-            continue
-        identifier = row["id"]
-        mark, label = ROW_LABELS[kind]
-        numbers = [
-            f"{name} {row[side]}"
-            for name, side in (("旧", "old"), ("新", "new"))
-            if row[side] is not None
-        ]
-        line_label = f'{mark} {label} · {" / ".join(numbers)}'
-        links = "".join(
-            f'<a class="line-back line-back-{view}" href="#diff-{view}-{identifier}"'
-            f' aria-label="返回代码行 {line_label}">{line_label}</a>'
-            for view in views
-        )
-        entries.append(
-            f'<li id="explain-{identifier}" class="line-explanation is-{kind}">'
-            f'<span class="explanation-label">{links}</span>'
-            f'<p>{prose(explanations[identifier])}</p></li>'
-        )
-    if not entries:
+        explanation = coverage.explained.get(row["id"])
+        if explanation:
+            blocks.setdefault(explanation.anchor, (explanation, []))[1].append(row)
+    if not blocks:
         return ""
-    return f'<section class="line-explanations"><h5>逐行说明</h5><ol>{"".join(entries)}</ol></section>'
+
+    entries = []
+    for anchor, (explanation, block_rows) in blocks.items():
+        entries.append(
+            f'<li id="{anchor}" class="line-explanation">'
+            f'<span class="explanation-label">{explanation_links(block_rows, source_only)}</span>'
+            f'<p>{prose(explanation.text)}</p></li>'
+        )
+    return f'<section class="line-explanations"><h5>变更说明</h5><ol>{"".join(entries)}</ol></section>'
 
 
 def report_related(snippets):
@@ -380,46 +507,79 @@ def report_related(snippets):
     return f'<details class="related-code"><summary>关联代码</summary>{figures}</details>'
 
 
-def report_hunk(hunk, context, explanations):
+def omission_note(ids, omitted, unit):
+    counts = Counter(omitted[identifier] for identifier in ids if identifier in omitted)
+    if not counts:
+        return ""
+    categories = "、".join(
+        f"{label} {counts[category]}" for category, label in OMISSION_LABELS.items() if counts[category]
+    )
+    return (
+        f'<span class="omission-note">仅记录 {sum(counts.values())} {unit}'
+        f'<span class="omission-categories">（{categories}）</span></span>'
+    )
+
+
+def report_hunk(hunk, context, coverage, file_collapsed):
     rows = hunk["rows"]
+    hunk_id = hunk["id"]
     source_only = any(row["kind"] == "selected" for row in rows) and all(row["old"] is None for row in rows)
+    note = omission_note((row["id"] for row in rows), coverage.omitted, "行")
+    fully_omitted = bool(note) and not any(row["id"] in coverage.explained for row in rows)
+    location = prose(context.get("location") or hunk["hint"] or "变更片段")
+    span = f'<code class="hunk-range">{escape(hunk["header"])}</code>' if hunk["header"] else ""
+    diff = report_diff(rows, source_only, coverage)
+    if fully_omitted and not file_collapsed:
+        return (
+            f'<details id="hunk-{hunk_id}" class="change-hunk omitted-hunk">'
+            f'<summary class="omitted-hunk-heading"><span class="hunk-location">{location}</span> {span} {note}</summary>'
+            f'<div class="hunk-body">{diff}</div></details>'
+        )
+
     parts = [
-        f'<section id="hunk-{hunk["id"]}" class="change-hunk">',
-        f'<header class="hunk-heading"><h4 class="hunk-location">{prose(context["location"])}</h4>',
+        f'<section id="hunk-{hunk_id}" class="change-hunk">',
+        f'<header class="hunk-heading"><h4 class="hunk-location">{location}</h4>{span}</header>',
     ]
-    if hunk["header"]:
-        parts.append(f'<code class="hunk-range">{escape(hunk["header"])}</code>')
-    parts += ["</header>", f'<p class="hunk-overview">{prose(context["overview"])}</p>']
-    if context.get("evidence", "").strip():
-        parts.append(f'<p class="hunk-evidence"><strong>依据</strong> {prose(context["evidence"])}</p>')
+    if not fully_omitted:
+        if context.get("overview", "").strip():
+            parts.append(f'<p class="hunk-overview">{prose(context["overview"])}</p>')
+        if context.get("evidence", "").strip():
+            parts.append(f'<p class="hunk-evidence"><strong>依据</strong> {prose(context["evidence"])}</p>')
+    if note:
+        parts.append(f'<p class="hunk-omissions">{note}</p>')
     parts += [
         '<div class="hunk-body">',
-        report_diff(rows, source_only),
-        report_explanations(rows, explanations, source_only),
+        diff,
+        report_explanations(rows, coverage, source_only),
         "</div>",
-        report_related(context.get("related", [])),
-        "</section>",
     ]
+    if not fully_omitted:
+        parts.append(report_related(context.get("related", [])))
+    parts.append("</section>")
     return "".join(parts)
 
 
-def report_events(events, explanations):
+def report_events(events, coverage):
     if not events:
         return ""
     parts = ['<section class="file-events"><h4>文件事件</h4><ul>']
     for event in events:
         identifier = event["id"]
-        parts.append(
-            f'<li id="explain-{identifier}" class="file-event">'
-            f'<strong>{prose(event["detail"])}</strong><p>{prose(explanations[identifier])}</p></li>'
-        )
+        description = f'<strong>{prose(event["detail"])}</strong>'
+        explanation = coverage.explained.get(identifier)
+        anchor = explanation.anchor if explanation else f"event-{identifier}"
+        if explanation:
+            description += f'<p>{prose(explanation.text)}</p>'
+        else:
+            category = OMISSION_LABELS[coverage.omitted[identifier]]
+            description += f' <span class="omission-note">仅记录 · {category}</span>'
+        parts.append(f'<li id="{anchor}" class="file-event">{description}</li>')
     parts.append("</ul></section>")
     return "".join(parts)
 
 
-def report_content(groups, analysis):
+def report_content(groups, annotations, coverage, snapshot_index):
     content = []
-    explanations = analysis["explanations"]
     for index, group in enumerate(groups, start=1):
         label = escape(group["label"] or f"变更组 {index}")
         content += [
@@ -427,14 +587,24 @@ def report_content(groups, analysis):
             f'<header class="group-heading"><h2>{label}</h2>{group_refs(group)}</header>',
         ]
         for file in group["files"]:
-            content += [
-                f'<section id="file-{file["id"]}" class="change-file">',
-                f'<header class="file-heading"><h3>{file_title(file)}</h3></header>',
-                report_events(file["events"], explanations),
-            ]
+            identifier = file["id"]
+            items = snapshot_index.files[identifier]
+            collapsed = bool(items) and all(item in coverage.omitted for item in items)
+            if collapsed:
+                note = omission_note(items, coverage.omitted, "项")
+                content += [
+                    f'<details id="file-{identifier}" class="change-file omitted-file">',
+                    f'<summary class="file-heading"><span class="file-title">{file_title(file)}</span> {note}</summary>',
+                ]
+            else:
+                content += [
+                    f'<section id="file-{identifier}" class="change-file">',
+                    f'<header class="file-heading"><h3>{file_title(file)}</h3></header>',
+                ]
+            content.append(report_events(file["events"], coverage))
             for hunk in file["hunks"]:
-                content.append(report_hunk(hunk, analysis["hunks"][hunk["id"]], explanations))
-            content.append("</section>")
+                content.append(report_hunk(hunk, annotations.get(hunk["id"], {}), coverage, collapsed))
+            content.append("</details>" if collapsed else "</section>")
         if not group["files"]:
             content.append('<p class="empty-state">此变更组没有文件变更。</p>')
         content.append("</section>")
@@ -443,7 +613,7 @@ def report_content(groups, analysis):
     return "\n".join(content)
 
 
-def render(snapshot, analysis, view):
+def render(snapshot, analysis, view, coverage, index):
     groups = snapshot["groups"]
     template = Template(TEMPLATE.read_text(encoding="utf-8"))
     return template.substitute(
@@ -451,10 +621,10 @@ def render(snapshot, analysis, view):
         summary=prose(analysis["summary"]),
         scope=prose(snapshot["scope"]),
         view=escape(view),
-        stats=report_stats(groups),
+        stats=report_stats(groups, coverage),
         notes=report_notes(snapshot["notes"]),
         toc=report_toc(groups),
-        content=report_content(groups, analysis),
+        content=report_content(groups, analysis.get("hunks", {}), coverage, index),
     )
 
 
@@ -487,15 +657,15 @@ def main():
 
     try:
         snapshot = read_json(args.snapshot)
-        hunk_ids, explanation_ids = validate_snapshot(snapshot)
+        index = validate_snapshot(snapshot)
         if args.outline:
-            print(json.dumps(outline(hunk_ids, explanation_ids), ensure_ascii=False, indent=2))
+            print(json.dumps(outline(index), ensure_ascii=False, indent=2))
             return 0
         if args.output.resolve() in {path.resolve() for path in (args.snapshot, args.analysis, TEMPLATE)}:
             raise ValueError("输出路径必须与快照、分析和模板路径不同")
         analysis = read_json(args.analysis)
-        validate_analysis(analysis, hunk_ids, explanation_ids)
-        write_report(args.output, render(snapshot, analysis, args.view))
+        coverage = validate_analysis(analysis, index)
+        write_report(args.output, render(snapshot, analysis, args.view, coverage, index))
     except (OSError, ValueError) as exc:
         print(f"render.py: {exc}", file=sys.stderr)
         return 1

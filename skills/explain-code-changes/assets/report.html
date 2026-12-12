@@ -85,7 +85,12 @@
   .group-refs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.95rem; margin-top: 0.2rem; color: var(--muted); overflow-wrap: anywhere; font-size: 0.81rem; }
   .change-file { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 0.65rem; overflow: clip; margin-bottom: 1rem; }
   .file-heading { background: var(--soft); padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
-  .file-heading h3 { font-size: 1rem; font-weight: 700; }
+  .file-heading h3, .file-title { font-size: 1rem; font-weight: 700; }
+  .omitted-file > .file-heading, .omitted-hunk-heading { cursor: pointer; }
+  .omitted-file:not([open]) > .file-heading { border-bottom: 0; }
+  .omission-note { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+  .file-heading .omission-note, .omitted-hunk-heading .omission-note, .file-event .omission-note { margin-inline-start: 0.35rem; }
+  .omitted-hunk-heading .hunk-range { margin-inline-start: 0.35rem; }
   .path-old { color: var(--remove-ink); }
   .path-new { color: var(--add-ink); }
   .file-events { padding: 0.75rem 1rem; }
@@ -98,6 +103,7 @@
   .hunk-range, .hunk-evidence { color: var(--muted); font-size: 0.81rem; overflow-wrap: anywhere; }
   .hunk-overview { margin-top: 0.3rem; }
   .hunk-evidence { margin-top: 0.22rem; }
+  .hunk-omissions { margin-top: 0.35rem; }
   .hunk-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.75rem; min-width: 0; }
   .hunk-diff { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.42rem; min-width: 0; }
   .diff-table { width: 100%; border-collapse: collapse; font: 0.79rem/1.55 var(--mono); }
@@ -106,6 +112,7 @@
   .diff-split tr > :nth-child(3) { border-inline-start: 1px solid var(--line); }
   .diff-table .diff-line { width: 1%; text-align: end; color: var(--muted); white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums; }
   .diff-table .diff-line a { display: inline-block; min-width: 1.75em; }
+  .diff-table .is-recorded > span { text-decoration: underline dotted; text-underline-offset: 0.23em; }
   .diff-table .diff-code { white-space: pre; tab-size: 4; }
   .diff-code code { font-size: 1em; }
   .diff-table .diff-mark { display: inline-block; width: 1.5em; font-weight: 700; user-select: none; }
@@ -123,13 +130,13 @@
   [data-view="reading"] .line-explanations { order: -1; }
   .line-explanations h5 { font-size: 0.9rem; }
   .line-explanations ol { margin: 0.3rem 0 0; padding: 0; list-style: none; }
-  .line-explanation { display: grid; grid-template-columns: minmax(4.6rem, auto) minmax(0, 1fr); align-items: baseline; gap: 0.6rem; border-top: 1px solid var(--line); padding: 0.4rem 0.35rem; }
-  .line-explanation > :first-child { align-self: start; width: fit-content; font-size: 0.77rem; white-space: nowrap; }
+  .line-explanation { display: grid; grid-template-columns: minmax(6rem, 20%) minmax(0, 1fr); align-items: baseline; gap: 0.6rem; border-top: 1px solid var(--line); padding: 0.4rem 0.35rem; }
+  .explanation-label { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-self: start; font-size: 0.77rem; }
+  .line-back { white-space: nowrap; }
   .line-explanation p, .file-events p { white-space: pre-line; }
-  .line-explanation.is-add > :first-child { color: var(--add-ink); }
-  .line-explanation.is-delete > :first-child { color: var(--remove-ink); }
-  .line-explanation.is-selected > :first-child { color: var(--selected-ink); }
-  .explanation-label a { color: inherit; }
+  .line-back.is-add { color: var(--add-ink); }
+  .line-back.is-delete { color: var(--remove-ink); }
+  .line-back.is-selected { color: var(--selected-ink); }
   .line-back-split, .line-back-unified { display: none; }
   [data-view="split"] .line-back-split,
   [data-view="unified"] .line-back-unified,
@@ -145,6 +152,7 @@
     .layout { display: block; padding-top: 0.75rem; }
     .toc { position: static; max-height: 10rem; margin-bottom: 1rem; padding: 0.4rem; border-bottom: 1px solid var(--line); }
     .change-hunk, .file-heading { padding-inline: 0.65rem; }
+    .line-explanation { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   }
   @media print {
     .shell { width: 100%; }
