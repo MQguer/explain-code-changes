@@ -1,0 +1,223 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Explain Code Changes 是一个 Codex Skill。按工作区、ChangeList、提交或指定范围生成可逐行对照的 HTML 报告。">
+  <meta name="theme-color" content="#f7f8fc">
+  <title>Explain Code Changes · 逐行解释代码变更</title>
+  <style>
+    :root {
+      color-scheme: light dark;
+      --canvas: #f7f8fc;
+      --paper: #fff;
+      --ink: #172338;
+      --subtle: #526078;
+      --line: #dce3ef;
+      --accent: #264bb4;
+      --accent-dark: #1e3e9b;
+      --soft: #ecf0fc;
+      --terminal: #192338;
+      --terminal-text: #eaf0ff;
+      --radius: 1rem;
+      --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+      --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
+    }
+    @media (prefers-color-scheme: dark) {
+      :root {
+        --canvas: #141b2a;
+        --paper: #1b2538;
+        --ink: #eef3ff;
+        --subtle: #bac8df;
+        --line: #34415a;
+        --accent: #a7baff;
+        --accent-dark: #c8d3ff;
+        --soft: #253659;
+        --terminal: #111827;
+      }
+    }
+    * { box-sizing: border-box; }
+    html { scroll-padding-top: 1rem; }
+    body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.7 var(--sans); }
+    .container { width: min(100% - 3rem, 69rem); margin-inline: auto; }
+    a { color: var(--accent); text-underline-offset: .18em; }
+    a:hover { color: var(--accent-dark); }
+    :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+    h1, h2, h3, p { margin: 0; }
+    h1, h2, h3 { line-height: 1.24; }
+    code, pre { font-family: var(--mono); }
+    code { font-size: .92em; }
+    button { font: inherit; }
+    .site-header { border-bottom: 1px solid var(--line); background: var(--paper); }
+    .site-nav, .site-footer .container { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.4rem; padding-block: .85rem; }
+    .brand { color: var(--ink); font-weight: 750; letter-spacing: -.015em; }
+    .site-nav a { text-decoration: none; }
+    .site-nav ul, .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 0; padding: 0; list-style: none; font-size: .9rem; }
+    .site-nav li a { color: var(--subtle); }
+    .site-nav li a:hover { color: var(--accent); }
+    .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); align-items: center; gap: 2.7rem; padding-block: clamp(2.8rem, 8vw, 6.4rem); }
+    h1 { font-size: clamp(2.15rem, 5.6vw, 4rem); letter-spacing: -.045em; }
+    h2 { font-size: clamp(1.45rem, 3.2vw, 2.13rem); letter-spacing: -.025em; }
+    h3 { font-size: 1.03rem; }
+    .lead { margin-top: 1rem; max-width: 35rem; font-size: 1.04rem; color: var(--subtle); }
+    .links { display: flex; flex-wrap: wrap; gap: .63rem; margin-top: 1.45rem; }
+    .action { display: inline-flex; align-items: center; padding: .5rem .87rem; border: 1px solid var(--line); border-radius: .57rem; background: var(--paper); color: var(--accent); font-weight: 640; font-size: .9rem; text-decoration: none; }
+    .action:hover { background: var(--soft); border-color: var(--accent); }
+    .primary { color: var(--paper); background: var(--accent); border-color: var(--accent); }
+    .primary:hover { color: var(--paper); background: var(--accent-dark); }
+    .prompt-card, .install-card { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(.9rem, 2.5vw, 1.35rem); }
+    .prompt-card h2 { font-size: 1.02rem; letter-spacing: 0; }
+    .prompt { margin-top: .7rem; padding: .66rem .8rem; border-inline-start: 3px solid var(--accent); border-radius: .35rem; background: var(--soft); color: var(--ink); overflow-wrap: anywhere; }
+    .copy { padding: .16rem .55rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--accent); background: var(--paper); font-size: .79rem; cursor: pointer; white-space: nowrap; }
+    .copy:hover { background: var(--soft); border-color: var(--accent); }
+    [hidden] { display: none !important; }
+    .title-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem 1rem; }
+    .block { border-top: 1px solid var(--line); padding-block: clamp(1.8rem, 4.9vw, 3.5rem); }
+    .section-copy { color: var(--subtle); margin-top: .52rem; }
+    .section-copy strong { color: var(--ink); }
+    .preview { display: block; width: 100%; height: clamp(25rem, 62vw, 39rem); margin-top: 1.15rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+    .scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: 1rem; }
+    .scope { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--line); background: var(--paper); border-radius: .67rem; }
+    .scope p { color: var(--subtle); margin-top: .3rem; font-size: .92rem; overflow-wrap: anywhere; }
+    .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 1rem; }
+    pre { margin: .72rem 0 0; overflow-x: auto; padding: .75rem .88rem; border-radius: .53rem; background: var(--terminal); color: var(--terminal-text); font-size: .82rem; line-height: 1.55; tab-size: 2; }
+    pre code { font-size: inherit; }
+    .install-help { margin-top: .65rem; color: var(--subtle); font-size: .88rem; overflow-wrap: anywhere; }
+    .site-footer { border-top: 1px solid var(--line); color: var(--subtle); }
+    .site-footer .container { padding-block: 1.25rem; font-size: .88rem; }
+    @media (max-width: 45rem) {
+      .container { width: min(100% - 1.5rem, 69rem); }
+      .hero, .install-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+      .preview { height: 29rem; }
+    }
+    @media (max-width: 31rem) {
+      .scopes { grid-template-columns: minmax(0, 1fr); }
+      .site-nav { align-items: start; }
+      .site-nav ul { gap: .25rem .86rem; }
+    }
+  </style>
+</head>
+<body>
+  <header class="site-header">
+    <nav class="container site-nav" aria-label="页面导航">
+      <a class="brand" href="#top">Explain Code Changes</a>
+      <ul>
+        <li><a href="#example">报告示例</a></li>
+        <li><a href="#scope">解释范围</a></li>
+        <li><a href="#install">安装</a></li>
+        <li><a href="https://github.com/MQguer/explain-code-changes">GitHub</a></li>
+      </ul>
+    </nav>
+  </header>
+
+  <main id="top" class="container">
+    <section class="hero" aria-labelledby="page-title">
+      <div>
+        <h1 id="page-title">逐行解释代码变更</h1>
+        <p class="lead">在 Codex 中选定一组改动，生成一份可以离线打开的 HTML。对着旧版和新版代码，读懂每一行为什么这样写，以及它在项目里会产生什么影响。</p>
+        <div class="links">
+          <a class="action primary" href="#install">安装 Skill</a>
+          <a class="action" href="#example">试读报告</a>
+        </div>
+      </div>
+      <div class="prompt-card">
+        <div class="title-bar">
+          <h2>在 Codex 中调用</h2>
+          <button class="copy" type="button" data-copy="example-prompt" hidden>复制提示词</button>
+        </div>
+        <p id="example-prompt" class="prompt">用 $explain-code-changes 逐行解释当前所有未提交改动，生成 HTML，默认用阅读优先视图。</p>
+      </div>
+    </section>
+
+    <section id="example" class="block" aria-labelledby="example-title">
+      <div class="title-bar">
+        <h2 id="example-title">交互式报告示例</h2>
+        <a href="./example.html" class="action">打开完整报告</a>
+      </div>
+      <p class="section-copy">试试切换<strong>并排对照</strong>、<strong>统一差异</strong>和<strong>阅读优先</strong>，再点红绿行号查看解释。示例使用两个修改同一文件的 ChangeList。</p>
+      <iframe class="preview" src="./example.html" title="投递队列改动逐行解释示例" loading="lazy" sandbox="allow-scripts"></iframe>
+      <p class="section-copy">每段有文件、方法和附近的旧新代码，可附关联片段。每条增删行都要有说明，注释、空行和改名也计入覆盖。能查到的理由写明依据，推断出的动机标为「推测」。</p>
+    </section>
+
+    <section id="scope" class="block" aria-labelledby="scope-title">
+      <h2 id="scope-title">四种解释范围</h2>
+      <div class="scopes">
+        <article class="scope">
+          <h3>当前未提交改动</h3>
+          <p>分别显示暂存、未暂存和未跟踪文件，保留同一行在不同阶段的改动。</p>
+        </article>
+        <article class="scope">
+          <h3>一个或多个 ChangeList</h3>
+          <p>按列表归组。IDEA 可导出补丁，即使同一文件的变更分属不同列表也能限定到片段。</p>
+        </article>
+        <article class="scope">
+          <h3>一次或多次提交</h3>
+          <p>按指定顺序逐次解释。合并提交默认与第一父提交对比。</p>
+        </article>
+        <article class="scope">
+          <h3>自定义范围</h3>
+          <p>可指定文件路径、源码行、补丁，或比较两个明确的 Git 版本。</p>
+        </article>
+      </div>
+    </section>
+
+    <section id="install" class="block" aria-labelledby="install-title">
+      <h2 id="install-title">安装到 Codex</h2>
+      <p class="section-copy">生成报告需要 Git 和 Python 3.9 或更新版本。Node.js 和 npm 用于 npm 安装方式。</p>
+      <div class="install-grid">
+        <article class="install-card">
+          <div class="title-bar">
+            <h3>npm</h3>
+            <button class="copy" type="button" data-copy="npm-command" hidden>复制命令</button>
+          </div>
+          <pre><code id="npm-command">npx --yes --registry=https://registry.npmjs.org @gagerain/explain-code-changes install</code></pre>
+          <p class="install-help">安装目录为 <code>${CODEX_HOME:-$HOME/.codex}/skills/explain-code-changes</code>。</p>
+        </article>
+        <article class="install-card">
+          <div class="title-bar">
+            <h3>GitHub 源码</h3>
+            <button class="copy" type="button" data-copy="git-command" hidden>复制命令</button>
+          </div>
+          <pre><code id="git-command">git clone --depth 1 https://github.com/MQguer/explain-code-changes.git
+dest="${CODEX_HOME:-$HOME/.codex}/skills/explain-code-changes"
+mkdir -p "$(dirname "$dest")"
+test ! -e "$dest" &amp;&amp; test ! -L "$dest" &amp;&amp; cp -R explain-code-changes/skill "$dest"</code></pre>
+          <p class="install-help">安装后，在目标项目的新 Codex 对话中使用 <code>$explain-code-changes</code>。</p>
+        </article>
+      </div>
+      <p id="copy-feedback" class="section-copy" role="status" hidden></p>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <span>Explain Code Changes</span>
+      <ul class="foot-links">
+        <li><a href="https://github.com/MQguer/explain-code-changes">GitHub 仓库</a></li>
+        <li><a href="https://www.npmjs.com/package/@gagerain/explain-code-changes">npm 软件包</a></li>
+      </ul>
+    </div>
+  </footer>
+
+  <script>
+    const feedback = document.getElementById('copy-feedback');
+    if (navigator.clipboard) {
+      for (const button of document.querySelectorAll('[data-copy]')) {
+        const initial = button.textContent;
+        button.hidden = false;
+        button.addEventListener('click', async () => {
+          try {
+            await navigator.clipboard.writeText(document.getElementById(button.dataset.copy).textContent);
+            button.textContent = '已复制';
+            setTimeout(() => { button.textContent = initial; }, 1500);
+          } catch {
+            button.textContent = '请手动复制';
+            feedback.hidden = false;
+            feedback.textContent = '剪贴板不可用，可以选中并复制文本。';
+          }
+        });
+      }
+    }
+  </script>
+</body>
+</html>

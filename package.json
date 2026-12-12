@@ -1,0 +1,42 @@
+{
+  "name": "@gagerain/explain-code-changes",
+  "version": "1.0.0",
+  "description": "A Codex skill that explains code changes line by line in an offline HTML report.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=18"
+  },
+  "bin": {
+    "explain-code-changes": "bin/explain-code-changes.cjs"
+  },
+  "files": [
+    "bin/explain-code-changes.cjs",
+    "skill/SKILL.md",
+    "skill/agents/openai.yaml",
+    "skill/assets/report.html",
+    "skill/references/report.md",
+    "skill/references/scope.md",
+    "skill/scripts/collect.py",
+    "skill/scripts/render.py"
+  ],
+  "keywords": [
+    "codex",
+    "skill",
+    "git",
+    "diff",
+    "code-explanation",
+    "html"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/MQguer/explain-code-changes.git"
+  },
+  "homepage": "https://mqguer.github.io/explain-code-changes/",
+  "bugs": {
+    "url": "https://github.com/MQguer/explain-code-changes/issues"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}
