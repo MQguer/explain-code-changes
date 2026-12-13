@@ -108,7 +108,7 @@
   .hunk-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.75rem; min-width: 0; }
   .hunk-diff { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.42rem; min-width: 0; }
   .diff-table { width: 100%; border-collapse: collapse; font: 0.79rem/1.55 var(--mono); }
-  .diff-table th { background: var(--soft); color: var(--muted); text-align: start; font-weight: 600; }
+  .diff-table th { background: var(--soft); color: var(--muted); text-align: start; font-weight: 600; white-space: nowrap; }
   .diff-table th, .diff-table td { padding: 0.14rem 0.48rem; vertical-align: top; }
   .diff-split tr > :nth-child(3) { border-inline-start: 1px solid var(--line); }
   .diff-table .diff-line { width: 1%; text-align: end; color: var(--muted); white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums; }
@@ -135,8 +135,6 @@
   [data-view="reading"] .paired-hunk { order: -1; }
   .review-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0.75rem 1.2rem; }
   .pair-note { border: 1px solid var(--line); border-radius: 0.45rem; background: var(--soft); padding: 0.8rem 1rem 1rem; min-width: 0; }
-  .pair-note h5 { font-size: 0.9rem; }
-  .pair-note .explanation-label { margin-top: 0.22rem; }
   .pair-note p { margin-top: 0.55rem; font-size: 1rem; line-height: 1.8; }
   .review-pair .diff-table, .complete-diff .diff-table { font-size: 0.875rem; }
   .diff-paired .diff-code, .diff-paired-full .diff-code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }

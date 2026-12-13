@@ -491,6 +491,29 @@ def explained_blocks(rows, coverage):
     return blocks.values()
 
 
+def merge_adjacent_line_explanations(groups, coverage):
+    sizes = Counter(explanation.anchor for explanation in coverage.explained.values())
+    single_lines = {
+        identifier for identifier, explanation in coverage.explained.items()
+        if sizes[explanation.anchor] == 1
+    }
+    explained = coverage.explained.copy()
+    for group in groups:
+        for file in group["files"]:
+            for hunk in file["hunks"]:
+                runs = groupby(hunk["rows"], key=lambda row: row["id"] in single_lines)
+                for merge, rows in runs:
+                    if not merge:
+                        continue
+                    ids = [row["id"] for row in rows]
+                    if len(ids) < 2:
+                        continue
+                    notes = dict.fromkeys(coverage.explained[identifier].text.strip() for identifier in ids)
+                    anchor = coverage.explained[ids[0]].anchor
+                    explained.update(dict.fromkeys(ids, Explanation(anchor, " ".join(notes))))
+    return Coverage(explained, coverage.omitted)
+
+
 def paired_snippet(rows, positions, block_rows):
     indexes = set()
     for row in block_rows:
@@ -523,8 +546,7 @@ def report_pairs(rows, blocks, source_only, coverage):
         links = explanation_links(block_rows, source_only)
         pairs.append(
             f'<article class="review-pair">{code}'
-            f'<section class="pair-note" id="{explanation.anchor}">'
-            '<h5>变更说明</h5>'
+            f'<section class="pair-note" id="{explanation.anchor}" aria-label="变更说明">'
             f'<div class="explanation-label">{links}</div>'
             f'<p>{prose(explanation.text)}</p></section></article>'
         )
@@ -656,8 +678,10 @@ def report_content(groups, annotations, coverage, snapshot_index):
     return "\n".join(content)
 
 
-def render(snapshot, analysis, view, coverage, index):
+def render(snapshot, analysis, view, coverage, index, keep_line_details=False):
     groups = snapshot["groups"]
+    if not keep_line_details:
+        coverage = merge_adjacent_line_explanations(groups, coverage)
     template = Template(TEMPLATE.read_text(encoding="utf-8"))
     return template.substitute(
         title=escape(analysis["title"]),
@@ -692,6 +716,7 @@ def main():
     parser.add_argument("--outline", action="store_true")
     parser.add_argument("-o", "--output", type=Path)
     parser.add_argument("--view", choices=VIEWS, default="paired")
+    parser.add_argument("--keep-line-details", action="store_true", help="保留分析中已拆成单行的说明")
     args = parser.parse_args()
     if args.outline and (args.analysis is not None or args.output is not None):
         parser.error("--outline 只接收快照，并将 JSON 输出到标准输出")
@@ -708,7 +733,8 @@ def main():
             raise ValueError("输出路径必须与快照、分析和模板路径不同")
         analysis = read_json(args.analysis)
         coverage = validate_analysis(analysis, index)
-        write_report(args.output, render(snapshot, analysis, args.view, coverage, index))
+        html = render(snapshot, analysis, args.view, coverage, index, keep_line_details=args.keep_line_details)
+        write_report(args.output, html)
     except (OSError, ValueError) as exc:
         print(f"render.py: {exc}", file=sys.stderr)
         return 1

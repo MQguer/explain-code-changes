@@ -12,8 +12,8 @@ python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analys
 
 - `title` 和 `summary` 用来概括这次解释的主要改动或影响。
 - `hunks` 以片段 ID 为键。有正文说明的片段需要填写 `location`，例如方法或配置项。可补充 `overview` 和 `evidence`，并用 `related` 引用相关代码。每条引用包含 `label`、`source`（文件、版本、行号）、`code`。
-- `blocks` 是按逻辑组织的说明数组，每项用 `ids` 指向同一个 diff 片段内的改动行，用 `text` 写一段说明。默认一段涵盖互相关联的旧行和新行。涉及互不相干的变化时，分成几个块。
-- `explanations` 以单行或文件事件 ID 为键，适合单独说明有意义的事件，也兼容已有的逐行分析。
+- `blocks` 是按逻辑组织的说明数组，每项用 `ids` 指向同一个 diff 片段内的改动行，用 `text` 写一段说明。把实现同一结果的条件、准备变量和转换过程放进同一块，并一起覆盖相关旧行和新行。例如一条流式表达式的多个 `filter`、`map`、`collect` 只需要一个块。独立的规则或副作用再拆开。
+- `explanations` 以单行或文件事件 ID 为键，适合文件事件或用户指定的逐行分析。默认渲染会归并同一 diff 片段内连续的独立单行说明，包括旧行和新行，校验仍按原始 ID 执行。需要保留原有单行卡片时，渲染加 `--keep-line-details`。
 - `omissions` 以文件、片段、单行或文件事件 ID 为键。类别可用 `imports`（常规导入）、`service-wiring`（服务引用或装配）、`tests`（测试）、`docs`（文档）、`formatting`（纯排版）。整文件或整片段省略时，用其上一级 ID 归类。
 
 例如，一个片段同时修改了服务装配和重试条件，旁边还有一个测试文件。
