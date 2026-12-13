@@ -1,0 +1,33 @@
+docs/index.html
+  s_d3b14ef4bbc3a1::t_2032b29a71590e 140
+skills/explain-code-changes/references/report.md
+  s_d3b14ef4bbc3a1::t_2032b29a71590e 15-16
+README.md
+  s_d3b14ef4bbc3a1::t_2032b29a71590e 43
+skills/explain-code-changes/assets/report.html
+  s_d3b14ef4bbc3a1::t_1d8e85370b72ff 111
+package.json
+  s_d3b14ef4bbc3a1::t_2032b29a71590e 3
+docs/example.html
+  s_d3b14ef4bbc3a1::t_9a60b48ce09346 6,111,193-194,196,209,214,216,218,221,223
+skills/explain-code-changes/scripts/render.py
+  s_d3b14ef4bbc3a1::t_1d8e85370b72ff 494-516,549,681,683-684,719,736-737
+skills/explain-code-changes/SKILL.md
+  s_d3b14ef4bbc3a1::t_1d8e85370b72ff 27,30,34
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "006dd483d69f159be1f4659dc487ecaa84b67efc",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
