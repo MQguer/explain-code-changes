@@ -29,7 +29,7 @@ npx --yes @gagerain/explain-code-changes install --skills-dir /path/to/skills
 
 在目标项目的对话中描述要解释的范围和细致程度。客户端支持 Skill 选择器时，也可先选中 `explain-code-changes`。
 
-> 用 explain-code-changes 解释当前所有未提交改动。按逻辑块讲清行为变化，生成 HTML，默认使用阅读优先视图。
+> 用 explain-code-changes 解释当前所有未提交改动。按逻辑块讲清行为变化，生成代码与说明并排的 HTML。
 
 | 范围 | 输入示例 |
 | --- | --- |
@@ -40,7 +40,7 @@ npx --yes @gagerain/explain-code-changes install --skills-dir /path/to/skills
 
 报告默认按逻辑块解释运行行为、关键条件、数据变化和异常路径，有证据时标明依据，推测出的动机也会标明。常规导入、服务装配、例行测试和文档改动可以合并或折叠，报告仍列出这些改动，展开即可核对完整差异。需要更细时，可以要求展开某一块，或逐行解释指定范围。
 
-HTML 内置并排对照、统一差异和阅读优先三种视图。
+HTML 默认将每个逻辑块的代码放在左边、对应说明放在右边。窄屏下每个块上下排列。也可以切换到新旧并排、统一差异或阅读优先。
 
 ## 许可证
 

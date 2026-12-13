@@ -5,7 +5,7 @@
 ```sh
 python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" --outline > "$job_dir/analysis.json"
 python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analysis.json" \
-  -o "$report_path" --view split
+  -o "$report_path" --view paired
 ```
 
 ## 分析结构
@@ -51,8 +51,9 @@ python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analys
 
 | 参数 | 界面 |
 | --- | --- |
+| `paired` | 默认视图。按逻辑块并排展示代码和解释。窄屏时每块上下排列，完整差异可以展开 |
 | `split` | 旧版和新版并排，分别显示行号 |
 | `unified` | 单列保留旧新行号和 Git 补丁顺序 |
 | `reading` | 先读代码块与说明，再看代码 |
 
-单个 HTML 可以在三种视图之间切换。文件、片段和说明的定位保留，省略项的代码可查看。版式维护在 `assets/report.html`。
+单个 HTML 可随时切换视图。默认视图优先展示对应片段和附近上下文，分散的代码位置有间隔标记，文件目录可以展开。版式维护在 `assets/report.html`。

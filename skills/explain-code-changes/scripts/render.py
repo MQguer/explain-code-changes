@@ -15,7 +15,7 @@ from tempfile import NamedTemporaryFile
 
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report.html"
-VIEWS = ("split", "unified", "reading")
+VIEWS = ("paired", "split", "unified", "reading")
 ROW_LABELS = {
     "add": ("+", "新增"),
     "delete": ("−", "删除"),
@@ -402,40 +402,46 @@ def split_rows(rows):
                 )
 
 
+def diff_table(rows, source_only, coverage, view):
+    if not rows:
+        return ""
+    if view == "split":
+        columns = ("行号", "旧版", "行号", "新版")
+        label = "并排差异"
+        body = "".join(
+            f'<tr>{line_cell(left, "old", view, coverage)}{code_cell(left)}'
+            f'{line_cell(right, "new", view, coverage)}{code_cell(right)}</tr>'
+            for left, right in split_rows(rows)
+        )
+    else:
+        columns = ("行号", "代码") if source_only else ("旧行", "新行", "代码")
+        label = "指定源码" if source_only else "统一差异"
+        sides = ("new",) if source_only else ("old", "new")
+        body = "".join(
+            f'<tr class="diff-gap"><td colspan="{len(columns)}">⋯ 中间代码见完整片段</td></tr>'
+            if row is None else (
+                f'<tr class="is-{row["kind"]}">'
+                + "".join(line_cell(row, side, view, coverage) for side in sides)
+                + code_cell(row) + "</tr>"
+            )
+            for row in rows
+        )
+    headers = "".join(f'<th scope="col">{column}</th>' for column in columns)
+    return (
+        f'<table class="diff-table diff-{view}" aria-label="{label}">'
+        f'<thead><tr>{headers}</tr></thead><tbody>{body}</tbody></table>'
+    )
+
+
+def diff_panel(tables):
+    return f'<div class="hunk-diff" tabindex="0" aria-label="代码，可横向滚动">{tables}</div>'
+
+
 def report_diff(rows, source_only, coverage):
     if not rows:
         return ""
-    if source_only:
-        source = "".join(
-            f'<tr class="is-{row["kind"]}">{line_cell(row, "new", "source", coverage)}{code_cell(row)}</tr>'
-            for row in rows
-        )
-        return (
-            '<div class="hunk-diff" tabindex="0" aria-label="指定源码，可横向滚动">'
-            '<table class="diff-table diff-source" aria-label="指定源码">'
-            '<thead><tr><th scope="col">行号</th><th scope="col">代码</th></tr></thead>'
-            f'<tbody>{source}</tbody></table></div>'
-        )
-    split = "".join(
-        f'<tr>{line_cell(left, "old", "split", coverage)}{code_cell(left)}'
-        f'{line_cell(right, "new", "split", coverage)}{code_cell(right)}</tr>'
-        for left, right in split_rows(rows)
-    )
-    unified = "".join(
-        f'<tr class="is-{row["kind"]}">{line_cell(row, "old", "unified", coverage)}'
-        f'{line_cell(row, "new", "unified", coverage)}{code_cell(row)}</tr>'
-        for row in rows
-    )
-    return (
-        '<div class="hunk-diff" tabindex="0" aria-label="代码差异，可横向滚动">'
-        '<table class="diff-table diff-split" aria-label="并排差异">'
-        '<thead><tr><th scope="col">行号</th><th scope="col">旧版</th>'
-        '<th scope="col">行号</th><th scope="col">新版</th></tr></thead>'
-        f'<tbody>{split}</tbody></table>'
-        '<table class="diff-table diff-unified" aria-label="统一差异">'
-        '<thead><tr><th scope="col">旧行</th><th scope="col">新行</th><th scope="col">代码</th></tr></thead>'
-        f'<tbody>{unified}</tbody></table></div>'
-    )
+    views = ("source",) if source_only else ("split", "unified")
+    return diff_panel("".join(diff_table(rows, source_only, coverage, view) for view in views))
 
 
 def line_ranges(numbered):
@@ -460,7 +466,7 @@ def explanation_links(rows, source_only):
         ("selected", "old", "• 旧"),
         ("selected", "new", "• 选中" if source_only else "• 新"),
     )
-    views = ("source",) if source_only else ("split", "unified")
+    views = ("source", "paired") if source_only else ("split", "unified", "paired")
     links = []
     for kind, side, label in labels:
         numbered = sorted(
@@ -476,23 +482,56 @@ def explanation_links(rows, source_only):
     return "".join(links)
 
 
-def report_explanations(rows, coverage, source_only):
+def explained_blocks(rows, coverage):
     blocks = {}
     for row in rows:
         explanation = coverage.explained.get(row["id"])
         if explanation:
             blocks.setdefault(explanation.anchor, (explanation, []))[1].append(row)
-    if not blocks:
-        return ""
+    return blocks.values()
 
-    entries = []
-    for anchor, (explanation, block_rows) in blocks.items():
-        entries.append(
-            f'<li id="{anchor}" class="line-explanation">'
-            f'<span class="explanation-label">{explanation_links(block_rows, source_only)}</span>'
-            f'<p>{prose(explanation.text)}</p></li>'
+
+def paired_snippet(rows, positions, block_rows):
+    indexes = set()
+    for row in block_rows:
+        middle = positions[row["id"]]
+        indexes.add(middle)
+        for direction in (-1, 1):
+            for distance in (1, 2):
+                neighbor = middle + distance * direction
+                if not 0 <= neighbor < len(rows) or rows[neighbor]["kind"] != "context":
+                    break
+                indexes.add(neighbor)
+    snippet = []
+    previous = None
+    for index in sorted(indexes):
+        if previous is not None and index > previous + 1:
+            snippet.append(None)
+        snippet.append(rows[index])
+        previous = index
+    return snippet
+
+
+def report_pairs(rows, blocks, source_only, coverage):
+    positions = {row["id"]: index for index, row in enumerate(rows)}
+    pairs = []
+    seen = set()
+    for explanation, block_rows in blocks:
+        snippet = paired_snippet(rows, positions, block_rows)
+        seen.update(row["id"] for row in snippet if row is not None)
+        code = diff_panel(diff_table(snippet, source_only, coverage, "paired"))
+        links = explanation_links(block_rows, source_only)
+        pairs.append(
+            f'<article class="review-pair">{code}'
+            f'<section class="pair-note" id="{explanation.anchor}">'
+            '<h5>变更说明</h5>'
+            f'<div class="explanation-label">{links}</div>'
+            f'<p>{prose(explanation.text)}</p></section></article>'
         )
-    return f'<section class="line-explanations"><h5>变更说明</h5><ol>{"".join(entries)}</ol></section>'
+    if len(seen) != len(rows) or len(pairs) > 1:
+        full_diff = diff_panel(diff_table(rows, source_only, coverage, "paired-full"))
+        pairs.append(f'<details class="complete-diff"><summary>查看完整片段</summary>{full_diff}</details>')
+    return f'<div class="paired-hunk">{"".join(pairs)}</div>'
 
 
 def report_related(snippets):
@@ -525,7 +564,8 @@ def report_hunk(hunk, context, coverage, file_collapsed):
     hunk_id = hunk["id"]
     source_only = any(row["kind"] == "selected" for row in rows) and all(row["old"] is None for row in rows)
     note = omission_note((row["id"] for row in rows), coverage.omitted, "行")
-    fully_omitted = bool(note) and not any(row["id"] in coverage.explained for row in rows)
+    blocks = explained_blocks(rows, coverage)
+    fully_omitted = bool(note) and not blocks
     location = prose(context.get("location") or hunk["hint"] or "变更片段")
     span = f'<code class="hunk-range">{escape(hunk["header"])}</code>' if hunk["header"] else ""
     diff = report_diff(rows, source_only, coverage)
@@ -547,12 +587,15 @@ def report_hunk(hunk, context, coverage, file_collapsed):
             parts.append(f'<p class="hunk-evidence"><strong>依据</strong> {prose(context["evidence"])}</p>')
     if note:
         parts.append(f'<p class="hunk-omissions">{note}</p>')
-    parts += [
-        '<div class="hunk-body">',
-        diff,
-        report_explanations(rows, coverage, source_only),
-        "</div>",
-    ]
+    if blocks:
+        parts += [
+            '<div class="hunk-views">',
+            f'<div class="classic-hunk">{diff}</div>',
+            report_pairs(rows, blocks, source_only, coverage),
+            "</div>",
+        ]
+    else:
+        parts.append(f'<div class="hunk-body">{diff}</div>')
     if not fully_omitted:
         parts.append(report_related(context.get("related", [])))
     parts.append("</section>")
@@ -648,7 +691,7 @@ def main():
     parser.add_argument("analysis", type=Path, nargs="?")
     parser.add_argument("--outline", action="store_true")
     parser.add_argument("-o", "--output", type=Path)
-    parser.add_argument("--view", choices=VIEWS, default="split")
+    parser.add_argument("--view", choices=VIEWS, default="paired")
     args = parser.parse_args()
     if args.outline and (args.analysis is not None or args.output is not None):
         parser.error("--outline 只接收快照，并将 JSON 输出到标准输出")

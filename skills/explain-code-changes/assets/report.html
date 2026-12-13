@@ -53,7 +53,7 @@
   h1, h2, h3, h4, h5, p { margin: 0; overflow-wrap: anywhere; }
   code, pre { font-family: var(--mono); }
   code { font-size: 0.92em; }
-  .shell { width: min(100% - 3rem, 90rem); margin-inline: auto; }
+  .shell { width: min(100% - 2.5rem, 112rem); margin-inline: auto; }
   .report-head { background: var(--surface); border-bottom: 1px solid var(--line); }
   .intro { padding-block: clamp(1.75rem, 4vw, 3.4rem) 1.45rem; }
   .scope { color: var(--accent); font-size: 0.88rem; font-weight: 700; margin-bottom: 0.45rem; }
@@ -67,9 +67,10 @@
   .view-controls button { padding: 0.28rem 0.64rem; border: 0; border-radius: 0.38rem; color: var(--muted); background: transparent; font: inherit; font-size: 0.86rem; cursor: pointer; }
   .view-controls button:hover { color: var(--accent); }
   .view-controls button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
-  .layout { display: grid; grid-template-columns: minmax(11rem, 15.5rem) minmax(0, 1fr); gap: clamp(1rem, 3vw, 2.5rem); align-items: start; padding-block: 1.65rem 4rem; }
-  .toc { position: sticky; top: 1.5rem; max-height: calc(100vh - 3rem); overflow: auto; padding: 0.65rem 0.8rem 0.8rem 0.15rem; }
-  .toc h2 { font-size: 0.92rem; margin-bottom: 0.45rem; }
+  .layout { padding-block: 1.15rem 4rem; }
+  .directory { margin-bottom: 1.15rem; }
+  .directory summary, .complete-diff summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
+  .toc { max-height: min(40vh, 20rem); overflow: auto; margin-top: 0.55rem; padding: 0.4rem 0.85rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.45rem; }
   .toc ol, .toc ul { list-style: none; padding: 0; margin: 0; }
   .toc li { margin-block: 0.38rem; line-height: 1.45; }
   .toc li li { border-inline-start: 1px solid var(--line); padding-inline-start: 0.68rem; margin-inline-start: 0.18rem; }
@@ -126,38 +127,59 @@
   .diff-note { display: block; color: var(--muted); font: 0.75rem/1.6 var(--sans); margin-left: 1.55em; }
   .diff-unified, .diff-split { display: none; }
   .diff-source { display: table; }
-  [data-view="split"] .diff-split, [data-view="unified"] .diff-unified, [data-view="reading"] .diff-unified { display: table; }
-  [data-view="reading"] .line-explanations { order: -1; }
-  .line-explanations h5 { font-size: 0.9rem; }
-  .line-explanations ol { margin: 0.3rem 0 0; padding: 0; list-style: none; }
-  .line-explanation { display: grid; grid-template-columns: minmax(6rem, 20%) minmax(0, 1fr); align-items: baseline; gap: 0.6rem; border-top: 1px solid var(--line); padding: 0.4rem 0.35rem; }
+  [data-view="split"] .diff-split, [data-view="unified"] .diff-unified,
+  [data-view="reading"] .diff-unified, [data-view="paired"] .diff-unified { display: table; }
+  .hunk-views { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.8rem; min-width: 0; }
+  .paired-hunk { display: grid; gap: 1rem; min-width: 0; }
+  [data-view="paired"] .classic-hunk { display: none; }
+  [data-view="reading"] .paired-hunk { order: -1; }
+  .review-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0.75rem 1.2rem; }
+  .pair-note { border: 1px solid var(--line); border-radius: 0.45rem; background: var(--soft); padding: 0.8rem 1rem 1rem; min-width: 0; }
+  .pair-note h5 { font-size: 0.9rem; }
+  .pair-note .explanation-label { margin-top: 0.22rem; }
+  .pair-note p { margin-top: 0.55rem; font-size: 1rem; line-height: 1.8; }
+  .review-pair .diff-table, .complete-diff .diff-table { font-size: 0.875rem; }
+  .diff-paired .diff-code, .diff-paired-full .diff-code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff-paired .diff-code code, .diff-paired-full .diff-code code { display: block; margin-inline-start: 1.45em; }
+  .diff-paired .diff-mark, .diff-paired-full .diff-mark { position: absolute; }
+  .diff-gap { color: var(--muted); background: var(--soft); }
+  .diff-gap td { padding: 0.2rem 0.65rem; font: 0.76rem/1.4 var(--sans); }
+  .complete-diff summary { font-size: 0.86rem; }
+  .complete-diff .hunk-diff { margin-top: 0.45rem; }
+  [data-view]:not([data-view="paired"]) .review-pair { display: contents; }
+  [data-view]:not([data-view="paired"]) .review-pair > .hunk-diff,
+  [data-view]:not([data-view="paired"]) .complete-diff { display: none; }
+  @media screen and (min-width: 62rem) {
+    [data-view="paired"] .review-pair { grid-template-columns: minmax(0, 1.65fr) minmax(21rem, 1fr); }
+    [data-view="paired"] .pair-note { position: sticky; top: 1rem; }
+  }
   .explanation-label { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-self: start; font-size: 0.77rem; }
   .line-back { white-space: nowrap; }
-  .line-explanation p, .file-events p { white-space: pre-line; }
+  .file-events p { white-space: pre-line; }
   .line-back.is-add { color: var(--add-ink); }
   .line-back.is-delete { color: var(--remove-ink); }
   .line-back.is-selected { color: var(--selected-ink); }
-  .line-back-split, .line-back-unified { display: none; }
+  .line-back-split, .line-back-unified, .line-back-paired { display: none; }
   [data-view="split"] .line-back-split,
   [data-view="unified"] .line-back-unified,
-  [data-view="reading"] .line-back-unified { display: inline; }
-  .change-file:target, .change-hunk:target, .line-explanation:target, .diff-table :target { outline: 2px solid var(--accent); outline-offset: -2px; }
+  [data-view="reading"] .line-back-unified,
+  [data-view="paired"] .line-back-paired { display: inline; }
+  [data-view="paired"] .line-back-source { display: none; }
+  .change-file:target, .change-hunk:target, .pair-note:target, .diff-table :target { outline: 2px solid var(--accent); outline-offset: -2px; }
   .related-code { margin-top: 0.75rem; overflow-wrap: anywhere; }
   .related-code summary { cursor: pointer; color: var(--accent); }
   .related-code figure { margin: 0.6rem 0 0; }
   .related-source { display: block; color: var(--muted); font-size: 0.81rem; }
   .related-code pre { margin: 0.3rem 0 0; padding: 0.65rem; background: var(--soft); border: 1px solid var(--line); border-radius: 0.35rem; overflow-x: auto; font-size: 0.82rem; }
   @media (max-width: 48rem) {
-    .shell { width: min(100% - 1.5rem, 90rem); }
-    .layout { display: block; padding-top: 0.75rem; }
-    .toc { position: static; max-height: 10rem; margin-bottom: 1rem; padding: 0.4rem; border-bottom: 1px solid var(--line); }
+    .shell { width: calc(100% - 1.5rem); }
+    .layout { padding-top: 0.75rem; }
     .change-hunk, .file-heading { padding-inline: 0.65rem; }
-    .line-explanation { grid-template-columns: minmax(0, 1fr); gap: 0.2rem; }
   }
   @media print {
     .shell { width: 100%; }
     .layout { display: block; }
-    .toc { position: static; max-height: none; }
+    .toc { max-height: none; }
     .view-controls { display: none; }
     .report-head, .change-file { break-inside: auto; }
     .hunk-heading { break-after: avoid; }
@@ -175,7 +197,8 @@
       <div class="controls">
         <div class="stats" aria-label="变更统计">$stats</div>
         <div class="view-controls" role="group" aria-label="差异视图" hidden>
-          <button type="button" data-select="split" aria-pressed="false">并排对照</button>
+          <button type="button" data-select="paired" aria-pressed="false">代码与说明</button>
+          <button type="button" data-select="split" aria-pressed="false">新旧并排</button>
           <button type="button" data-select="unified" aria-pressed="false">统一差异</button>
           <button type="button" data-select="reading" aria-pressed="false">阅读优先</button>
         </div>
@@ -183,10 +206,10 @@
     </div>
   </header>
   <div class="shell layout">
-    <nav class="toc" aria-label="文件目录">
-      <h2>文件目录</h2>
-      $toc
-    </nav>
+    <details class="directory">
+      <summary>文件目录</summary>
+      <nav class="toc" aria-label="文件目录">$toc</nav>
+    </details>
     <main>
       $notes
       $content
