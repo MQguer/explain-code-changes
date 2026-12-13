@@ -12,8 +12,8 @@ python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analys
 
 - `title` 和 `summary` 用来概括这次解释的主要改动或影响。
 - `hunks` 以片段 ID 为键。有正文说明的片段需要填写 `location`，例如方法或配置项。可补充 `overview` 和 `evidence`，并用 `related` 引用相关代码。每条引用包含 `label`、`source`（文件、版本、行号）、`code`。
-- `blocks` 是按逻辑组织的说明数组，每项用 `ids` 指向同一个 diff 片段内的改动行，用 `text` 写一段说明。把实现同一结果的条件、准备变量和转换过程放进同一块，并一起覆盖相关旧行和新行。例如一条流式表达式的多个 `filter`、`map`、`collect` 只需要一个块。独立的规则或副作用再拆开。
-- `explanations` 以单行或文件事件 ID 为键，适合文件事件或用户指定的逐行分析。默认渲染会归并同一 diff 片段内连续的独立单行说明，包括旧行和新行，校验仍按原始 ID 执行。需要保留原有单行卡片时，渲染加 `--keep-line-details`。
+- `blocks` 是按逻辑组织的说明数组。`ids` 可包含同一文件记录下多个 diff 片段的行。用 `text` 讲清完整行为，可填简短的 `title`。例如把调用方和新增兜底方法一起解释，把结果不同的去重规则另列。保留每个参与片段的 `hunks` 定位。
+- `explanations` 以单行或文件事件 ID 为键，适合文件事件或逐行分析。默认归并相邻的未命名单行说明，以及同一片段内相隔最多两行上下文或空白排版的明确续写，例如点式调用、SQL 谓词和参数续行。`--keep-line-details` 可保留已有拆分。所有覆盖校验按原始行 ID 执行。
 - `omissions` 以文件、片段、单行或文件事件 ID 为键。类别可用 `imports`（常规导入）、`service-wiring`（服务引用或装配）、`tests`（测试）、`docs`（文档）、`formatting`（纯排版）。整文件或整片段省略时，用其上一级 ID 归类。
 
 例如，一个片段同时修改了服务装配和重试条件，旁边还有一个测试文件。
@@ -31,6 +31,7 @@ python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analys
   "blocks": [
     {
       "ids": ["f1-h1-r4", "f1-h1-r5", "f1-h1-r6", "f1-h1-r7"],
+      "title": "次数用完便停止重试",
       "text": "把参数命名为已用次数，且仅在剩余额度大于零时允许重试。上限是 3 时，第 3 次投递后就停止。"
     }
   ],
@@ -56,4 +57,4 @@ python3 "$skill_dir/scripts/render.py" "$job_dir/snapshot.json" "$job_dir/analys
 | `unified` | 单列保留旧新行号和 Git 补丁顺序 |
 | `reading` | 先读代码块与说明，再看代码 |
 
-单个 HTML 可随时切换视图。默认视图优先展示对应片段和附近上下文，分散的代码位置有间隔标记，文件目录可以展开。版式维护在 `assets/report.html`。
+单个 HTML 可随时切换视图。默认视图把分散的片段排进同一张代码表，保留方法和原行号。每个文件可展开完整差异。依据和相关代码在对应说明内展开。版式维护在 `assets/report.html`。

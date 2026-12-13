@@ -69,7 +69,7 @@
   .view-controls button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
   .layout { padding-block: 1.15rem 4rem; }
   .directory { margin-bottom: 1.15rem; }
-  .directory summary, .complete-diff summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
+  .directory summary, .file-diff > summary, .pair-context > summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
   .toc { max-height: min(40vh, 20rem); overflow: auto; margin-top: 0.55rem; padding: 0.4rem 0.85rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.45rem; }
   .toc ol, .toc ul { list-style: none; padding: 0; margin: 0; }
   .toc li { margin-block: 0.38rem; line-height: 1.45; }
@@ -87,11 +87,10 @@
   .change-file { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 0.65rem; overflow: clip; margin-bottom: 1rem; }
   .file-heading { background: var(--soft); padding: 0.7rem 1rem; border-bottom: 1px solid var(--line); overflow-wrap: anywhere; }
   .file-heading h3, .file-title { font-size: 1rem; font-weight: 700; }
-  .omitted-file > .file-heading, .omitted-hunk-heading { cursor: pointer; }
+  .omitted-file > .file-heading { cursor: pointer; }
   .omitted-file:not([open]) > .file-heading { border-bottom: 0; }
   .omission-note { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
-  .file-heading .omission-note, .omitted-hunk-heading .omission-note, .file-event .omission-note { margin-inline-start: 0.35rem; }
-  .omitted-hunk-heading .hunk-range { margin-inline-start: 0.35rem; }
+  .file-heading .omission-note, .file-event .omission-note { margin-inline-start: 0.35rem; }
   .path-old { color: var(--remove-ink); }
   .path-new { color: var(--add-ink); }
   .file-events { padding: 0.75rem 1rem; }
@@ -104,7 +103,6 @@
   .hunk-range, .hunk-evidence { color: var(--muted); font-size: 0.81rem; overflow-wrap: anywhere; }
   .hunk-overview { margin-top: 0.3rem; }
   .hunk-evidence { margin-top: 0.22rem; }
-  .hunk-omissions { margin-top: 0.35rem; }
   .hunk-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.75rem; min-width: 0; }
   .hunk-diff { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.42rem; min-width: 0; }
   .diff-table { width: 100%; border-collapse: collapse; font: 0.79rem/1.55 var(--mono); }
@@ -129,24 +127,32 @@
   .diff-source { display: table; }
   [data-view="split"] .diff-split, [data-view="unified"] .diff-unified,
   [data-view="reading"] .diff-unified, [data-view="paired"] .diff-unified { display: table; }
-  .hunk-views { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.8rem; min-width: 0; }
-  .paired-hunk { display: grid; gap: 1rem; min-width: 0; }
-  [data-view="paired"] .classic-hunk { display: none; }
-  [data-view="reading"] .paired-hunk { order: -1; }
+  .file-views { display: flex; flex-direction: column; gap: 0.9rem; padding: 1rem; min-width: 0; }
+  .paired-file { display: grid; gap: 1rem; min-width: 0; }
+  .file-diff { min-width: 0; }
+  .file-diff > summary { font-size: 0.86rem; }
+  .file-diff[open] > summary { margin-bottom: 0.55rem; }
+  .file-diff .change-hunk { padding-inline: 0; }
+  [data-view="split"] .file-diff, [data-view="unified"] .file-diff { order: -1; }
   .review-pair { display: grid; grid-template-columns: minmax(0, 1fr); align-items: start; gap: 0.75rem 1.2rem; }
   .pair-note { border: 1px solid var(--line); border-radius: 0.45rem; background: var(--soft); padding: 0.8rem 1rem 1rem; min-width: 0; }
   .pair-note p { margin-top: 0.55rem; font-size: 1rem; line-height: 1.8; }
-  .review-pair .diff-table, .complete-diff .diff-table { font-size: 0.875rem; }
-  .diff-paired .diff-code, .diff-paired-full .diff-code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .diff-paired .diff-code code, .diff-paired-full .diff-code code { display: block; margin-inline-start: 1.45em; }
-  .diff-paired .diff-mark, .diff-paired-full .diff-mark { position: absolute; }
+  .pair-note h4 { font-size: 1.05rem; line-height: 1.45; margin-bottom: 0.32rem; }
+  .pair-location { color: var(--muted); font-size: 0.8rem; overflow-wrap: anywhere; }
+  .pair-context { margin-top: 0.75rem; }
+  .pair-context summary { font-size: 0.8rem; }
+  .pair-context-section { padding-top: 0.5rem; font-size: 0.8rem; overflow-wrap: anywhere; }
+  .pair-context-section p { font-size: 0.81rem; line-height: 1.6; }
+  .review-pair .diff-table { font-size: 0.875rem; }
+  .diff-paired .diff-code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
+  .diff-paired .diff-code code { display: block; margin-inline-start: 1.45em; }
+  .diff-paired .diff-mark { position: absolute; }
+  .diff-segment { color: var(--text); background: var(--soft); border-top: 1px solid var(--line); }
+  .diff-segment td { padding: 0.36rem 0.65rem; font: 650 0.8rem/1.45 var(--sans); overflow-wrap: anywhere; }
   .diff-gap { color: var(--muted); background: var(--soft); }
   .diff-gap td { padding: 0.2rem 0.65rem; font: 0.76rem/1.4 var(--sans); }
-  .complete-diff summary { font-size: 0.86rem; }
-  .complete-diff .hunk-diff { margin-top: 0.45rem; }
   [data-view]:not([data-view="paired"]) .review-pair { display: contents; }
-  [data-view]:not([data-view="paired"]) .review-pair > .hunk-diff,
-  [data-view]:not([data-view="paired"]) .complete-diff { display: none; }
+  [data-view]:not([data-view="paired"]) .review-pair > .hunk-diff { display: none; }
   @media screen and (min-width: 62rem) {
     [data-view="paired"] .review-pair { grid-template-columns: minmax(0, 1.65fr) minmax(21rem, 1fr); }
     [data-view="paired"] .pair-note { position: sticky; top: 1rem; }
@@ -172,7 +178,7 @@
   @media (max-width: 48rem) {
     .shell { width: calc(100% - 1.5rem); }
     .layout { padding-top: 0.75rem; }
-    .change-hunk, .file-heading { padding-inline: 0.65rem; }
+    .file-views, .change-hunk, .file-heading { padding-inline: 0.65rem; }
   }
   @media print {
     .shell { width: 100%; }
@@ -216,8 +222,17 @@
   <script>
     const controls = document.querySelector('.view-controls');
     const views = Array.from(controls.querySelectorAll('button'));
+    const fullDiffs = [...document.querySelectorAll('.file-diff')];
+    const pairedState = new Map();
     function setView(view) {
+      const previous = document.body.dataset.view;
+      if (previous === 'paired' && view !== previous) {
+        for (const diff of fullDiffs) pairedState.set(diff, diff.open);
+      }
       document.body.dataset.view = view;
+      if (view !== previous) {
+        for (const diff of fullDiffs) diff.open = view !== 'paired' || pairedState.get(diff) === true;
+      }
       for (const button of views) {
         button.setAttribute('aria-pressed', String(button.dataset.select === view));
       }

@@ -30,6 +30,8 @@ OMISSION_LABELS = {
     "formatting": "格式调整",
 }
 SAFE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
+FLUENT_CALL = re.compile(r"^\s*(?:\?\.|\.)[A-Za-z_$][\w$]*\s*\(")
+SQL_PREDICATE = re.compile(r"^\s*(WHERE|ON|AND|OR)\b", re.IGNORECASE)
 
 
 @dataclass
@@ -44,6 +46,7 @@ class SnapshotIndex:
 class Explanation:
     anchor: str
     text: str
+    title: str = ""
 
 
 @dataclass
@@ -207,6 +210,7 @@ def validate_analysis(analysis, index):
     owners = {}
     coverage = Coverage({}, {})
     leaves = index.rows.keys() | set(index.events)
+    row_files = {identifier: file_id for file_id, items in index.files.items() for identifier in items}
     for number, block in enumerate(list_value(analysis.get("blocks", []), "blocks"), start=1):
         field = f"blocks[{number}]"
         object_value(block, field)
@@ -214,16 +218,17 @@ def validate_analysis(analysis, index):
         if not ids:
             raise ValueError(f"{field}.ids 至少需要一条变更行或指定行")
         body = string_value(block.get("text"), f"{field}.text", nonblank=True)
-        hunk_ids = set()
+        title = string_value(block.get("title", ""), f"{field}.title")
+        file_ids = set()
         for identifier in ids:
             string_value(identifier, f"{field}.ids[]", nonblank=True)
             if identifier not in index.rows:
                 raise ValueError(f"{field} 包含未知或不可解释的代码行 ID {identifier!r}")
             claim_coverage(owners, identifier, field)
-            hunk_ids.add(index.rows[identifier])
-        if len(hunk_ids) != 1:
-            raise ValueError(f"{field} 的行必须属于同一个片段")
-        explanation = Explanation(f"explain-{ids[0]}", body)
+            file_ids.add(row_files[identifier])
+        if len(file_ids) != 1:
+            raise ValueError(f"{field} 的行必须属于同一个文件记录")
+        explanation = Explanation(f"explain-{ids[0]}", body, title.strip())
         coverage.explained.update(dict.fromkeys(ids, explanation))
 
     for identifier, body in object_value(analysis.get("explanations", {}), "explanations").items():
@@ -402,6 +407,15 @@ def split_rows(rows):
                 )
 
 
+def diff_row(row, sides, view, coverage):
+    if row is None or isinstance(row, str):
+        css = "diff-segment" if isinstance(row, str) else "diff-gap"
+        label = escape(row) if isinstance(row, str) else "⋯ 中间代码见完整差异"
+        return f'<tr class="{css}"><td colspan="{len(sides) + 1}">{label}</td></tr>'
+    cells = "".join(line_cell(row, side, view, coverage) for side in sides)
+    return f'<tr class="is-{row["kind"]}">{cells}{code_cell(row)}</tr>'
+
+
 def diff_table(rows, source_only, coverage, view):
     if not rows:
         return ""
@@ -417,15 +431,7 @@ def diff_table(rows, source_only, coverage, view):
         columns = ("行号", "代码") if source_only else ("旧行", "新行", "代码")
         label = "指定源码" if source_only else "统一差异"
         sides = ("new",) if source_only else ("old", "new")
-        body = "".join(
-            f'<tr class="diff-gap"><td colspan="{len(columns)}">⋯ 中间代码见完整片段</td></tr>'
-            if row is None else (
-                f'<tr class="is-{row["kind"]}">'
-                + "".join(line_cell(row, side, view, coverage) for side in sides)
-                + code_cell(row) + "</tr>"
-            )
-            for row in rows
-        )
+        body = "".join(diff_row(row, sides, view, coverage) for row in rows)
     headers = "".join(f'<th scope="col">{column}</th>' for column in columns)
     return (
         f'<table class="diff-table diff-{view}" aria-label="{label}">'
@@ -491,20 +497,60 @@ def explained_blocks(rows, coverage):
     return blocks.values()
 
 
+def is_context(row, omitted):
+    return row["kind"] == "context" or (omitted.get(row["id"]) == "formatting" and not row["text"].strip())
+
+
+def continues_expression(previous, gap, current):
+    if previous["kind"] != current["kind"]:
+        return False
+    before = previous["text"].rstrip()
+    between = [row["text"].rstrip() for row in gap if row["text"].strip()]
+    after = current["text"]
+    if any(line.endswith((";", "}")) for line in [before, *between]):
+        return False
+    if FLUENT_CALL.match(after):
+        return "(" in before and all(FLUENT_CALL.match(line) for line in between)
+    predicate = SQL_PREDICATE.match(after)
+    if predicate and predicate[1].upper() in ("AND", "OR"):
+        return bool(SQL_PREDICATE.match(before)) and all(SQL_PREDICATE.match(line) for line in between)
+    if before.endswith(("(", "[", ",")) and after.strip():
+        indent = len(before.expandtabs(4)) - len(before.lstrip().expandtabs(4))
+        minimum = indent if before.endswith(",") else indent + 1
+        return all(len(line.expandtabs(4)) - len(line.lstrip().expandtabs(4)) >= minimum
+                   for line in [*between, after])
+    return False
+
+
+def singleton_runs(rows, single_lines, omitted):
+    run, gap = [], []
+    for row in rows:
+        if row["id"] in single_lines:
+            if gap and not continues_expression(run[-1], gap, row):
+                yield run
+                run = []
+            run.append(row)
+            gap = []
+        elif run and len(gap) < 2 and is_context(row, omitted):
+            gap.append(row)
+        elif run:
+            yield run
+            run, gap = [], []
+    if run:
+        yield run
+
+
 def merge_adjacent_line_explanations(groups, coverage):
     sizes = Counter(explanation.anchor for explanation in coverage.explained.values())
     single_lines = {
         identifier for identifier, explanation in coverage.explained.items()
-        if sizes[explanation.anchor] == 1
+        if sizes[explanation.anchor] == 1 and not explanation.title
     }
     explained = coverage.explained.copy()
     for group in groups:
         for file in group["files"]:
             for hunk in file["hunks"]:
-                runs = groupby(hunk["rows"], key=lambda row: row["id"] in single_lines)
-                for merge, rows in runs:
-                    if not merge:
-                        continue
+                for rows in singleton_runs(hunk["rows"], single_lines, coverage.omitted):
                     ids = [row["id"] for row in rows]
                     if len(ids) < 2:
                         continue
@@ -514,7 +560,7 @@ def merge_adjacent_line_explanations(groups, coverage):
     return Coverage(explained, coverage.omitted)
 
 
-def paired_snippet(rows, positions, block_rows):
+def paired_snippet(rows, positions, block_rows, omitted):
     indexes = set()
     for row in block_rows:
         middle = positions[row["id"]]
@@ -522,7 +568,7 @@ def paired_snippet(rows, positions, block_rows):
         for direction in (-1, 1):
             for distance in (1, 2):
                 neighbor = middle + distance * direction
-                if not 0 <= neighbor < len(rows) or rows[neighbor]["kind"] != "context":
+                if not 0 <= neighbor < len(rows) or not is_context(rows[neighbor], omitted):
                     break
                 indexes.add(neighbor)
     snippet = []
@@ -535,25 +581,57 @@ def paired_snippet(rows, positions, block_rows):
     return snippet
 
 
-def report_pairs(rows, blocks, source_only, coverage):
-    positions = {row["id"]: index for index, row in enumerate(rows)}
+def hunk_location(hunk, annotation):
+    return annotation.get("location") or hunk["hint"] or "变更片段"
+
+
+def report_pairs(hunks, annotations, source_only, coverage):
+    cards = {}
+    for hunk in hunks:
+        rows = hunk["rows"]
+        positions = {row["id"]: index for index, row in enumerate(rows)}
+        for explanation, block_rows in explained_blocks(rows, coverage):
+            snippet = paired_snippet(rows, positions, block_rows, coverage.omitted)
+            sections = cards.setdefault(explanation.anchor, (explanation, []))[1]
+            sections.append((hunk, block_rows, snippet))
+
     pairs = []
-    seen = set()
-    for explanation, block_rows in blocks:
-        snippet = paired_snippet(rows, positions, block_rows)
-        seen.update(row["id"] for row in snippet if row is not None)
+    shown_context = set()
+    for explanation, sections in cards.values():
+        snippet, block_rows, locations, context = [], [], [], []
+        for hunk, rows, section in sections:
+            hunk_id = hunk["id"]
+            annotation = annotations.get(hunk_id, {})
+            location = hunk_location(hunk, annotation)
+            locations.append(location)
+            if len(sections) > 1:
+                snippet.append(f'{location} · {hunk["header"]}' if hunk["header"] else location)
+            snippet.extend(section)
+            block_rows.extend(rows)
+            if hunk_id not in shown_context:
+                shown_context.add(hunk_id)
+                detail = hunk_context(annotation)
+                if detail:
+                    heading = f'<strong>{prose(location)}</strong>' if len(sections) > 1 else ""
+                    context.append(f'<div class="pair-context-section">{heading}{detail}</div>')
         code = diff_panel(diff_table(snippet, source_only, coverage, "paired"))
         links = explanation_links(block_rows, source_only)
+        title = explanation.title or (locations[0] if len(set(locations)) == 1 else "")
+        heading = f'<h4>{prose(title)}</h4>' if title else ""
+        if len(sections) == 1 and locations[0] != title:
+            heading += f'<div class="pair-location">{prose(locations[0])}</div>'
+        paragraphs = "".join(
+            f'<p>{prose(paragraph)}</p>'
+            for paragraph in re.split(r"\r?\n[ \t]*\r?\n", explanation.text.strip()) if paragraph
+        )
+        details = f'<details class="pair-context"><summary>依据与上下文</summary>{"".join(context)}</details>' if context else ""
         pairs.append(
             f'<article class="review-pair">{code}'
             f'<section class="pair-note" id="{explanation.anchor}" aria-label="变更说明">'
-            f'<div class="explanation-label">{links}</div>'
-            f'<p>{prose(explanation.text)}</p></section></article>'
+            f'{heading}<div class="explanation-label">{links}</div>'
+            f'{paragraphs}{details}</section></article>'
         )
-    if len(seen) != len(rows) or len(pairs) > 1:
-        full_diff = diff_panel(diff_table(rows, source_only, coverage, "paired-full"))
-        pairs.append(f'<details class="complete-diff"><summary>查看完整片段</summary>{full_diff}</details>')
-    return f'<div class="paired-hunk">{"".join(pairs)}</div>'
+    return f'<div class="paired-file">{"".join(pairs)}</div>' if pairs else ""
 
 
 def report_related(snippets):
@@ -566,6 +644,16 @@ def report_related(snippets):
         for snippet in snippets
     )
     return f'<details class="related-code"><summary>关联代码</summary>{figures}</details>'
+
+
+def hunk_context(annotation):
+    parts = []
+    if annotation.get("overview", "").strip():
+        parts.append(f'<p class="hunk-overview">{prose(annotation["overview"])}</p>')
+    if annotation.get("evidence", "").strip():
+        parts.append(f'<p class="hunk-evidence"><strong>依据</strong> {prose(annotation["evidence"])}</p>')
+    parts.append(report_related(annotation.get("related", [])))
+    return "".join(parts)
 
 
 def omission_note(ids, omitted, unit):
@@ -581,47 +669,32 @@ def omission_note(ids, omitted, unit):
     )
 
 
-def report_hunk(hunk, context, coverage, file_collapsed):
+def report_hunk(hunk, annotation, source_only, coverage):
     rows = hunk["rows"]
     hunk_id = hunk["id"]
-    source_only = any(row["kind"] == "selected" for row in rows) and all(row["old"] is None for row in rows)
     note = omission_note((row["id"] for row in rows), coverage.omitted, "行")
-    blocks = explained_blocks(rows, coverage)
-    fully_omitted = bool(note) and not blocks
-    location = prose(context.get("location") or hunk["hint"] or "变更片段")
+    location = prose(hunk_location(hunk, annotation))
     span = f'<code class="hunk-range">{escape(hunk["header"])}</code>' if hunk["header"] else ""
-    diff = report_diff(rows, source_only, coverage)
-    if fully_omitted and not file_collapsed:
-        return (
-            f'<details id="hunk-{hunk_id}" class="change-hunk omitted-hunk">'
-            f'<summary class="omitted-hunk-heading"><span class="hunk-location">{location}</span> {span} {note}</summary>'
-            f'<div class="hunk-body">{diff}</div></details>'
-        )
+    details = hunk_context(annotation)
+    return (
+        f'<section id="hunk-{hunk_id}" class="change-hunk">'
+        f'<header class="hunk-heading"><h4 class="hunk-location">{location}</h4>{span} {note}</header>'
+        f'{details}<div class="hunk-body">{report_diff(rows, source_only, coverage)}</div></section>'
+    )
 
-    parts = [
-        f'<section id="hunk-{hunk_id}" class="change-hunk">',
-        f'<header class="hunk-heading"><h4 class="hunk-location">{location}</h4>{span}</header>',
-    ]
-    if not fully_omitted:
-        if context.get("overview", "").strip():
-            parts.append(f'<p class="hunk-overview">{prose(context["overview"])}</p>')
-        if context.get("evidence", "").strip():
-            parts.append(f'<p class="hunk-evidence"><strong>依据</strong> {prose(context["evidence"])}</p>')
-    if note:
-        parts.append(f'<p class="hunk-omissions">{note}</p>')
-    if blocks:
-        parts += [
-            '<div class="hunk-views">',
-            f'<div class="classic-hunk">{diff}</div>',
-            report_pairs(rows, blocks, source_only, coverage),
-            "</div>",
-        ]
-    else:
-        parts.append(f'<div class="hunk-body">{diff}</div>')
-    if not fully_omitted:
-        parts.append(report_related(context.get("related", [])))
-    parts.append("</section>")
-    return "".join(parts)
+
+def report_file_hunks(hunks, annotations, coverage, view):
+    rows = [row for hunk in hunks for row in hunk["rows"]]
+    source_only = any(row["kind"] == "selected" for row in rows) and all(row["old"] is None for row in rows)
+    complete = "".join(report_hunk(hunk, annotations.get(hunk["id"], {}), source_only, coverage) for hunk in hunks)
+    pairs = report_pairs(hunks, annotations, source_only, coverage)
+    if not pairs:
+        return complete
+    open_attr = " open" if view != "paired" else ""
+    return (
+        f'<div class="file-views">{pairs}<details class="file-diff"{open_attr}>'
+        f'<summary>查看完整差异</summary>{complete}</details></div>'
+    )
 
 
 def report_events(events, coverage):
@@ -643,7 +716,7 @@ def report_events(events, coverage):
     return "".join(parts)
 
 
-def report_content(groups, annotations, coverage, snapshot_index):
+def report_content(groups, annotations, coverage, snapshot_index, view):
     content = []
     for index, group in enumerate(groups, start=1):
         label = escape(group["label"] or f"变更组 {index}")
@@ -667,8 +740,7 @@ def report_content(groups, annotations, coverage, snapshot_index):
                     f'<header class="file-heading"><h3>{file_title(file)}</h3></header>',
                 ]
             content.append(report_events(file["events"], coverage))
-            for hunk in file["hunks"]:
-                content.append(report_hunk(hunk, annotations.get(hunk["id"], {}), coverage, collapsed))
+            content.append(report_file_hunks(file["hunks"], annotations, coverage, view))
             content.append("</details>" if collapsed else "</section>")
         if not group["files"]:
             content.append('<p class="empty-state">此变更组没有文件变更。</p>')
@@ -691,7 +763,7 @@ def render(snapshot, analysis, view, coverage, index, keep_line_details=False):
         stats=report_stats(groups, coverage),
         notes=report_notes(snapshot["notes"]),
         toc=report_toc(groups),
-        content=report_content(groups, analysis.get("hunks", {}), coverage, index),
+        content=report_content(groups, analysis.get("hunks", {}), coverage, index, view),
     )
 
 
