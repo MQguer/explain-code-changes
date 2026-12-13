@@ -1,0 +1,38 @@
+README.md
+  s_d3b14ef4bbc3a1::t_5dfd87804e8001 32,43
+docs/index.html
+  s_d3b14ef4bbc3a1::t_5dfd87804e8001 78-81,131,138,140
+docs/example.html
+  s_d3b14ef4bbc3a1::t_6d15381d627f69 6,56,70-73,130-131,136-148,152,155,175-176,182,191,195-196,198,200-201,209-212,225,230
+  s_d3b14ef4bbc3a1::t_47154a4cf5c360 132-135,149-151,153-154,158,162,165-168,220
+package.json
+  s_d3b14ef4bbc3a1::t_5dfd87804e8001 3
+skills/explain-code-changes/assets/report.html
+  s_d3b14ef4bbc3a1::t_d0341589e47422 56,70-73,130-131,136-148,152,155,175-176,182,200-201,209-212
+  s_d3b14ef4bbc3a1::t_8b34d773c6b62b 132-135,149-151,153-154,158,162,165-168
+skills/explain-code-changes/SKILL.md
+  s_d3b14ef4bbc3a1::t_5dfd87804e8001 34
+skills/explain-code-changes/scripts/render.py
+  s_d3b14ef4bbc3a1::t_d0341589e47422 410,531
+  s_d3b14ef4bbc3a1::t_5fc87227be779f 18,405,408-409,411-414,416-427,429,431-432,436-445,485,491-522,524-525,527-529,532-534,567-568,590,694
+  s_d3b14ef4bbc3a1::t_b53e757b45be94 469,523,526,591-598
+  s_d3b14ef4bbc3a1::t_9d80e361a78cb2 446
+skills/explain-code-changes/references/report.md
+  s_d3b14ef4bbc3a1::t_5dfd87804e8001 8,54,59
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "6de995b168e6b50ef37da8644e8e674633fb9a75",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
