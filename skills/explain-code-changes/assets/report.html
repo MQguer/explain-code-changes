@@ -52,7 +52,8 @@
   :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
   [hidden] { display: none !important; }
   .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  h1, h2, h3, h4, h5, p { margin: 0; overflow-wrap: anywhere; }
+  h1, h2, h3, h4, h5, p { margin: 0; overflow-wrap: anywhere; line-break: strict; }
+  h1, .change-topic h3, .pair-note h4 { text-wrap: balance; }
   code, pre { font-family: var(--mono); }
   code { font-size: 0.92em; }
   .shell { width: min(100% - 2.5rem, 112rem); margin-inline: auto; }
@@ -106,11 +107,35 @@
   .change-topics, .change-topic ul { list-style: none; margin: 0; padding: 0; }
   .change-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 1px; border-block: 1px solid var(--line); overflow: clip; counter-reset: topic; }
   .change-file { min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 0.5rem; }
-  .change-topic { min-width: 0; display: flex; flex-direction: column; padding: 0.9rem 1.15rem; box-shadow: 0 0 0 1px var(--line); counter-increment: topic; }
-  .change-topic h3::before { content: counter(topic, decimal-leading-zero) / ""; color: var(--accent); font: 600 0.83rem/1 var(--mono); }
-  .change-topic h3 { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.3rem 0.65rem; font-size: 1.03rem; line-height: 1.5; }
-  .change-topic p { margin-block: 0.4rem 0.7rem; color: var(--muted); text-wrap: pretty; }
-  .change-topic ul { display: flex; flex-wrap: wrap; gap: 0.25rem 0.95rem; margin-top: auto; }
+  .change-topic {
+    --number-width: 1.85rem;
+    --inset: 1rem;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    padding: 1rem var(--inset) 1rem calc(var(--inset) + var(--number-width));
+    box-shadow: 0 0 0 1px var(--line);
+    counter-increment: topic;
+  }
+  .change-topic h3 {
+    position: relative;
+    display: flex;
+    gap: 0.3rem 0.65rem;
+    align-items: baseline;
+    flex-wrap: wrap;
+    font-size: 1.05rem;
+    line-height: 1.55;
+  }
+  .change-topic h3::before {
+    content: counter(topic, decimal-leading-zero) / "";
+    position: absolute;
+    inset-inline-start: calc(-1 * var(--number-width));
+    top: 0.07rem;
+    color: var(--accent);
+    font: 600 0.83rem/1.75 var(--mono);
+  }
+  .change-topic p { margin-block: 0.45rem 0.75rem; color: var(--muted); text-wrap: pretty; }
+  .change-topic ul { display: grid; gap: 0.28rem; margin-top: auto; }
   .change-topic h3 + ul { margin-top: 0.6rem; }
   @supports (grid-template-rows: subgrid) {
     .change-topic { display: grid; grid-row: span 3; grid-template-rows: subgrid; row-gap: 0; align-items: start; }
@@ -118,10 +143,21 @@
   }
   .change-topic li { min-width: 0; line-height: 1.55; }
   .change-topic a { text-decoration: none; overflow-wrap: anywhere; }
-  .change-topic h3 a { color: inherit; flex: 1 1 10rem; min-width: 0; }
-  .change-topic li a { color: var(--text); font-size: 0.85rem; font-weight: 550; }
-  .change-topic li a::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 4v8q0 3 3 3h13m-5-5 5 5-5 5'/%3E%3C/svg%3E"); color: var(--accent); width: 1em; height: 1em; margin-inline-end: 0.38em; }
-  .change-topic a span { margin-inline-start: 0.55em; color: var(--muted); font-weight: 400; }
+  .change-topic h3 a { color: inherit; flex: 1 1 9rem; min-width: 0; }
+  .change-topic li a {
+    display: flex;
+    position: relative;
+    max-width: 30rem;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0.04rem 0.75rem;
+    color: var(--text);
+    font-size: 0.87rem;
+    font-weight: 550;
+  }
+  .change-topic li a::before { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 4v8q0 3 3 3h13m-5-5 5 5-5 5'/%3E%3C/svg%3E"); position: absolute; inset-inline-start: calc(-1 * var(--number-width)); top: 0.24rem; color: var(--accent); width: 1em; height: 1em; }
+  .change-topic a span { max-width: 100%; min-width: 0; color: var(--muted); font-weight: 400; }
   .change-topic a:focus-visible { outline-offset: 2px; }
   .change-topic a:is(:hover, :focus-visible) { color: var(--accent); text-decoration: underline; }
   .refresh-status { color: var(--muted); font: 500 0.76rem/1.6 var(--sans); white-space: nowrap; }
@@ -162,7 +198,7 @@
   .scope-notes h2 { font-size: 0.94rem; }
   .scope-notes ul { padding-inline-start: 1.15rem; margin: 0.25rem 0 0; color: var(--muted); }
   .change-group + .change-group { margin-top: 1.85rem; }
-  .group-heading { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: center; padding-bottom: 0.7rem; }
+  .group-heading { display: flex; flex-wrap: wrap; gap: 0.4rem 1rem; align-items: baseline; padding-bottom: 0.7rem; }
   .group-heading h2 { line-height: 1.35; font-size: 1.22rem; }
   .group-refs { display: flex; flex-wrap: wrap; gap: 0.2rem 0.85rem; color: var(--muted); overflow-wrap: anywhere; font-size: 0.81rem; }
   .group-refs code { margin-inline-start: 0.15rem; }
@@ -188,9 +224,14 @@
   .hunk-evidence { margin-top: 0.22rem; }
   .hunk-body { display: flex; flex-direction: column; gap: 0.9rem; margin-top: 0.75rem; min-width: 0; }
   .hunk-diff { overflow-x: auto; border: 1px solid var(--line); border-radius: 0.32rem; min-width: 0; }
-  .diff-table { width: 100%; border-collapse: collapse; font: 0.79rem/1.6 var(--mono); }
+  .diff-table { --code-size: 0.79rem; width: 100%; border-collapse: collapse; font: var(--code-size)/1.6 var(--mono); }
   .diff-table th, .diff-table td { padding: 0.15rem 0.48rem; vertical-align: top; }
-  .diff-table th { padding-block: 0.35rem; background: var(--soft); color: var(--muted); text-align: start; font: 550 0.79rem/1.55 var(--sans); white-space: nowrap; border-bottom: 1px solid var(--line); }
+  .diff-table th { padding-block: 0.35rem; background: var(--soft); color: var(--muted); text-align: end; font: 550 0.79rem/1.55 var(--sans); white-space: nowrap; border-bottom: 1px solid var(--line); }
+  /* Match the number gutters and the space taken by + and − in the code. */
+  .diff-table th:last-child, .diff-split th:nth-child(2) {
+    text-align: start;
+    text-indent: calc(1.5 * var(--code-size));
+  }
   .diff-table .diff-line + .diff-code { border-inline-start: 1px solid var(--line); }
   .diff-split tr > :nth-child(3) { border-inline-start: 1px solid var(--line); }
   .diff-table .diff-line { width: 1%; text-align: end; color: var(--muted); white-space: nowrap; user-select: none; font-variant-numeric: tabular-nums; }
@@ -228,20 +269,20 @@
   .pair-note {
     background: var(--note);
     box-shadow: inset 2px 0 var(--line);
-    padding: 0.85rem 1rem 1rem;
+    padding: 0.4rem 1rem 0.85rem;
     min-width: 0;
   }
   [data-view="paired"] .review-pair + .review-pair { border-top: 1px solid var(--line); padding-top: 1rem; }
-  .pair-note p { margin-top: 0.55rem; font-size: 1rem; line-height: 1.8; }
-  .pair-note h4 { font-size: 1.09rem; line-height: 1.45; margin-bottom: 0.32rem; }
+  .pair-note p { max-width: 46em; margin-top: 0.65rem; font-size: 1rem; line-height: 1.8; text-wrap: pretty; }
+  .pair-note h4 { font-size: 1.08rem; line-height: 1.5; margin-bottom: 0.22rem; }
   .pair-location { color: var(--muted); font: 0.8rem/1.6 var(--mono); margin-bottom: 0.45rem; overflow-wrap: anywhere; }
-  .pair-context { margin-top: 0.75rem; }
+  .pair-context { margin-top: 0.7rem; }
   .pair-context summary { font-size: 0.8rem; }
   .pair-context-section { padding-top: 0.5rem; font-size: 0.8rem; overflow-wrap: anywhere; }
   .pair-context-section p { font-size: 0.81rem; line-height: 1.6; }
-  .review-pair .diff-table { font-size: 0.875rem; }
+  .review-pair .diff-table { --code-size: 0.875rem; }
   .diff-paired .diff-code { position: relative; white-space: pre-wrap; overflow-wrap: anywhere; }
-  .diff-paired .diff-code code { display: block; margin-inline-start: 1.45em; }
+  .diff-paired .diff-code code { display: block; margin-inline-start: 1.5em; }
   .diff-paired .diff-mark { position: absolute; }
   .diff-segment { color: var(--text); background: var(--soft); border-top: 1px solid var(--line); }
   .diff-segment td { padding: 0.36rem 0.65rem; font: 650 0.8rem/1.45 var(--sans); overflow-wrap: anywhere; }
@@ -253,7 +294,7 @@
     [data-view="paired"] .review-pair { grid-template-columns: minmax(0, 1.65fr) minmax(21rem, 1fr); }
     [data-view="paired"] .pair-note { position: sticky; top: 1rem; }
   }
-  .explanation-label { display: flex; flex-wrap: wrap; gap: 0.15rem 0.5rem; align-self: start; font-size: 0.77rem; }
+  .explanation-label { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0.28rem 0.5rem; font-size: 0.8rem; }
   .line-back { padding: 0.05rem 0.42rem; border-radius: 0.2rem; font-variant-numeric: tabular-nums; white-space: nowrap; text-decoration: none; }
   .line-back:is(:hover, :focus-visible) { text-decoration: underline; }
   .file-events p { white-space: pre-line; }
@@ -278,11 +319,12 @@
   }
   @media (max-width: 38rem) {
     .view-controls { width: 100%; }
+    .pair-note { padding: 0.8rem 0.85rem; }
     .view-controls button { flex: 1 0 auto; min-height: 2.4rem; padding-inline: 0.25rem; }
     .summary { font-size: 0.94rem; text-wrap: balance; }
     .stats { column-gap: 1.2rem; }
     .stat + .stat::before { inset-inline-start: -0.62rem; }
-    .change-topic { padding: 0.8rem 0.35rem; }
+    .change-topic { --inset: 0.35rem; --number-width: 1.65rem; padding-block: 0.85rem; }
   }
   @media (max-width: 28rem) {
     .view-controls button::before { display: none; }
@@ -317,8 +359,8 @@
         <div class="view-controls" role="group" aria-label="差异视图" hidden>
           <button type="button" data-select="paired" aria-pressed="false">代码与说明</button>
           <button type="button" data-select="split" aria-pressed="false">新旧并排</button>
-          <button type="button" data-select="unified" aria-pressed="false">统一差异</button>
-          <button type="button" data-select="reading" aria-pressed="false">阅读优先</button>
+          <button type="button" data-select="unified" aria-pressed="false">单栏对比</button>
+          <button type="button" data-select="reading" aria-pressed="false">先读说明</button>
         </div>
       </div>
     </div>

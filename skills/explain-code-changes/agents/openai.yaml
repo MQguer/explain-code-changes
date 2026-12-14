@@ -1,4 +1,4 @@
 interface:
-  display_name: "代码变更解释"
-  short_description: "按逻辑块解释关键改动，并生成可对照的 HTML"
-  default_prompt: "用 $explain-code-changes 解释当前未提交改动的关键逻辑，生成 HTML 报告。"
+  display_name: "读懂代码改动"
+  short_description: "对照代码看改了什么、为什么改，以及哪些情况下结果会变。"
+  default_prompt: "用 $explain-code-changes 解释当前所有未提交的改动，讲清改动前后的区别和原因，生成代码与说明并排的 HTML 报告。"
