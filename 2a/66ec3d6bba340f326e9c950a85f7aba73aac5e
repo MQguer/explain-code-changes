@@ -1,0 +1,37 @@
+skills/explain-code-changes/assets/report.html
+  s_d3b14ef4bbc3a1::t_ad3d368e119e96 55-56,110-138,146-149,151-160,201,227,230-234,276-277,279,283,285,297,327,362-363
+  s_d3b14ef4bbc3a1::t_93b07d41cd9671 150,229,272,322
+docs/index.html
+  s_d3b14ef4bbc3a1::t_cce5d1b3f7127e 6,10,40,84,125,140-144,159-160,162,165-169,172,188,200,208-211,221,223-224,234,238,287,290,296-297,300,303,314,318-319,322,330,337-338,342,346,350,354,363
+  s_d3b14ef4bbc3a1::t_93b07d41cd9671 88-91,161,164,235,299,304,308,315,323,327,331
+skills/explain-code-changes/references/report.md
+  s_d3b14ef4bbc3a1::t_25e5c07928843d 60-63
+skills/explain-code-changes/agents/openai.yaml
+  s_d3b14ef4bbc3a1::t_b8caf57751b69a 2-4
+docs/example.html
+  s_d3b14ef4bbc3a1::t_ad3d368e119e96 6,55-56,110-138,146-149,151-160,201,227,230-234,276-277,279,283,285,297,327,355,362-363,391
+  s_d3b14ef4bbc3a1::t_93b07d41cd9671 150,229,272,322,381,386,399
+  s_d3b14ef4bbc3a1::t_25e5c07928843d 356,369
+skills/explain-code-changes/SKILL.md
+  s_d3b14ef4bbc3a1::t_b8caf57751b69a 3-6,10,12-14,29,32,34,36
+package.json
+  s_d3b14ef4bbc3a1::t_b8caf57751b69a 4
+README.md
+  s_d3b14ef4bbc3a1::t_b8caf57751b69a 1,3,5-36,40-44,50,59,61,63
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "2a66ec3d6bba340f326e9c950a85f7aba73aac5e",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
