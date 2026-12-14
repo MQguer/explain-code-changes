@@ -4,106 +4,203 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Explain Code Changes 是一个通用 Agent Skill。按逻辑块解释关键代码变更，生成可离线对照的 HTML 报告。">
-  <meta name="theme-color" content="#f7f8fc">
+  <meta name="theme-color" content="#faf9f5" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#161614" media="(prefers-color-scheme: dark)">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 36 32'%3E%3Cpath fill='%23f34a1c' d='M8 0h6v8h8v6h-8v8H8v-8H0V8h8ZM18 21h18v6H18Z'/%3E%3C/svg%3E">
   <title>Explain Code Changes · 解释代码变更</title>
   <style>
     :root {
       color-scheme: light dark;
-      --canvas: #f7f8fc;
+      --canvas: #faf9f5;
       --paper: #fff;
-      --ink: #172338;
-      --subtle: #526078;
-      --line: #dce3ef;
-      --accent: #264bb4;
-      --accent-dark: #1e3e9b;
-      --soft: #ecf0fc;
-      --terminal: #192338;
-      --terminal-text: #eaf0ff;
-      --radius: 1rem;
+      --ink: #1d1c19;
+      --subtle: #5d5a54;
+      --line: #d9d6cf;
+      --accent: #ad3211;
+      --mark: #f34a1c;
+      --terminal: #24231f;
+      --terminal-text: #fcfaf2;
       --sans: system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
       --mono: ui-monospace, "SFMono-Regular", "Cascadia Code", Consolas, monospace;
     }
     @media (prefers-color-scheme: dark) {
       :root {
-        --canvas: #141b2a;
-        --paper: #1b2538;
-        --ink: #eef3ff;
-        --subtle: #bac8df;
-        --line: #34415a;
-        --accent: #a7baff;
-        --accent-dark: #c8d3ff;
-        --soft: #253659;
-        --terminal: #111827;
+        --canvas: #161614;
+        --paper: #1e1e1b;
+        --ink: #f6f4ed;
+        --subtle: #bdbab1;
+        --line: #45433d;
+        --accent: #ff9674;
+        --mark: #ff7145;
+        --terminal: #0d0d0c;
       }
     }
     * { box-sizing: border-box; }
     html { scroll-padding-top: 1rem; }
     body { margin: 0; background: var(--canvas); color: var(--ink); font: 16px/1.7 var(--sans); }
-    .container { width: min(100% - 3rem, 69rem); margin-inline: auto; }
+    .container { width: min(100% - 4rem, 72rem); margin-inline: auto; }
     a { color: var(--accent); text-underline-offset: .18em; }
-    a:hover { color: var(--accent-dark); }
+    a:hover { color: var(--ink); }
     :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
     h1, h2, h3, p { margin: 0; }
     h1, h2, h3 { line-height: 1.24; }
     code, pre { font-family: var(--mono); }
     code { font-size: .92em; }
     button { font: inherit; }
-    .site-header { border-bottom: 1px solid var(--line); background: var(--paper); }
-    .site-nav, .site-footer .container { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .7rem 1.4rem; padding-block: .85rem; }
-    .brand { color: var(--ink); font-weight: 750; letter-spacing: -.015em; }
+    .brand, .prompt-card h2, .copy { display: inline-flex; gap: .55em; align-items: center; }
+    .prompt-card h2::before, .action::before, .copy::before, .site-nav a[href^="https"]::after {
+      content: "";
+      flex: none;
+      width: 1.15em;
+      height: 1.15em;
+      background-color: currentColor;
+      -webkit-mask: var(--icon) center / contain no-repeat;
+      mask: var(--icon) center / contain no-repeat;
+    }
+    .brand { color: var(--ink); font-size: 1.15rem; font-weight: 740; letter-spacing: -.035em; }
+    .brand svg { width: 2.1rem; height: 1.85rem; }
+    .site-nav a[href^="https"]::after { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M6 18 18 6M6 6h12v12'/%3E%3C/svg%3E"); display: inline-block; vertical-align: -.16em; margin-left: .18em; }
+    .site-nav, .site-footer .container {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: .8rem 1.4rem;
+      padding-block: 1.3rem;
+    }
+    .site-nav { border-bottom: 1px solid var(--line); }
     .site-nav a { text-decoration: none; }
-    .site-nav ul, .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.2rem; margin: 0; padding: 0; list-style: none; font-size: .9rem; }
-    .site-nav li a { color: var(--subtle); }
+    .site-nav ul, .foot-links { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem 1.8rem; margin: 0; padding: 0; list-style: none; font-size: .92rem; }
+    .site-nav li a { color: var(--ink); font-weight: 500; }
     .site-nav li a:hover { color: var(--accent); }
-    .hero { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, .85fr); align-items: center; gap: 2.7rem; padding-block: clamp(2.8rem, 8vw, 6.4rem); }
-    h1 { font-size: clamp(2.15rem, 5.6vw, 4rem); letter-spacing: -.045em; }
-    h2 { font-size: clamp(1.45rem, 3.2vw, 2.13rem); letter-spacing: -.025em; }
-    h3 { font-size: 1.03rem; }
-    .lead { margin-top: 1rem; max-width: 35rem; font-size: 1.04rem; color: var(--subtle); }
-    .links { display: flex; flex-wrap: wrap; gap: .63rem; margin-top: 1.45rem; }
-    .action { display: inline-flex; align-items: center; padding: .5rem .87rem; border: 1px solid var(--line); border-radius: .57rem; background: var(--paper); color: var(--accent); font-weight: 640; font-size: .9rem; text-decoration: none; }
-    .action:hover { background: var(--soft); border-color: var(--accent); }
-    .primary { color: var(--paper); background: var(--accent); border-color: var(--accent); }
-    .primary:hover { color: var(--paper); background: var(--accent-dark); }
-    .prompt-card, .install-card { min-width: 0; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); padding: clamp(.9rem, 2.5vw, 1.35rem); }
-    .prompt-card h2 { font-size: 1.02rem; letter-spacing: 0; }
-    .prompt { margin-top: .7rem; padding: .66rem .8rem; border-inline-start: 3px solid var(--accent); border-radius: .35rem; background: var(--soft); color: var(--ink); overflow-wrap: anywhere; }
-    .copy { padding: .16rem .55rem; border: 1px solid var(--line); border-radius: .4rem; color: var(--accent); background: var(--paper); font-size: .79rem; cursor: pointer; white-space: nowrap; }
-    .copy:hover { background: var(--soft); border-color: var(--accent); }
+    .hero {
+      display: grid;
+      grid-template-columns: minmax(0, 1.17fr) minmax(0, 1fr);
+      gap: clamp(2rem, 4vw, 4rem);
+      align-items: center;
+      padding-top: clamp(2.6rem, 4.4vw, 4.4rem);
+    }
+    .keypad { display: block; width: 100%; max-width: 31rem; justify-self: end; }
+    h1 { font-size: clamp(2.75rem, 5.65vw, 4.8rem); font-weight: 760; letter-spacing: -.045em; line-height: 1.14; }
+    h1 span { display: block; }
+    h1::after { content: ""; display: inline-block; width: .17em; height: .17em; margin-left: .13em; background: var(--mark); }
+    h2 { font-size: clamp(1.5rem, 3.2vw, 2.1rem); letter-spacing: -.035em; }
+    h3 { font-size: 1.16rem; letter-spacing: -.008em; }
+    .lead { margin-top: 1.3rem; max-width: 33rem; font-size: 1.06rem; line-height: 1.85; color: var(--subtle); text-wrap: balance; }
+    .links { display: flex; flex-wrap: wrap; gap: .78rem; margin-top: 1.65rem; }
+    .action, .copy { border: 1px solid var(--line); background: transparent; color: var(--ink); font-weight: 560; }
+    .action {
+      --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M14 4h6v6M20 4 10 14m0-9H5a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-5'/%3E%3C/svg%3E");
+      display: inline-flex;
+      align-items: center;
+      gap: .5rem;
+      padding: .57rem 1rem;
+      border-radius: .4rem;
+      font-size: .93rem;
+      text-decoration: none;
+    }
+    .action:hover, .copy:hover { color: var(--accent); border-color: currentColor; }
+    .links .action { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 6Q8 3 2 5v14q6-2 10 1 4-3 10-1V5q-6-2-10 1v14'/%3E%3C/svg%3E"); }
+    .links .primary { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4'/%3E%3C/svg%3E"); color: var(--canvas); background: var(--ink); border-color: var(--ink); }
+    .links .primary:hover { background: var(--accent); border-color: var(--accent); }
+    .prompt-card {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: auto 1fr auto;
+      align-items: center;
+      gap: 1.5rem;
+      padding: 1.35rem 1.5rem;
+      border: 1px solid var(--line);
+      border-radius: .5rem;
+      background: var(--paper);
+    }
+    .prompt-card .title-bar { display: contents; }
+    .prompt-card .copy { grid-column: 3; grid-row: 1; }
+    .prompt-card .prompt { grid-column: 2; grid-row: 1; }
+    .prompt-card h2 { --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M4 6l6 6-6 6M13 18h7'/%3E%3C/svg%3E"); font-size: 1.02rem; letter-spacing: 0; }
+    .prompt-card h2::before { color: var(--mark); }
+    .prompt span { display: block; }
+    .prompt { text-wrap: balance; padding-inline-start: 1.5rem; border-left: 1px solid var(--line); color: var(--subtle); overflow-wrap: anywhere; font-size: .97rem; }
+    .copy {
+      --icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'%3E%3Cpath d='M9 9h11v12H9zM5 15H3V3h11v2'/%3E%3C/svg%3E");
+      padding: .27rem .58rem;
+      border-radius: .35rem;
+      font-size: .8rem;
+      cursor: pointer;
+      white-space: nowrap;
+    }
     [hidden] { display: none !important; }
     .title-bar { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: .55rem 1rem; }
-    .block { border-top: 1px solid var(--line); padding-block: clamp(1.8rem, 4.9vw, 3.5rem); }
-    .section-copy { color: var(--subtle); margin-top: .52rem; }
+    main { counter-reset: chapter; }
+    .block { counter-increment: chapter; padding-block: clamp(2.4rem, 4.6vw, 4rem); }
+    .block + .block { border-top: 1px solid var(--line); }
+    .block h2::before { content: counter(chapter, decimal-leading-zero) / ""; color: var(--accent); display: inline-block; margin-right: .8rem; vertical-align: .16em; font: 550 .92rem/1 var(--mono); letter-spacing: 0; }
+    .section-copy { color: var(--subtle); margin-top: .85rem; line-height: 1.85; text-wrap: balance; }
     .section-copy strong { color: var(--ink); }
-    .preview { display: block; width: 100%; height: clamp(29rem, 73vh, 55rem); margin-top: 1.15rem; background: var(--paper); border: 1px solid var(--line); border-radius: var(--radius); }
+    .preview {
+      display: block;
+      width: 100%;
+      height: clamp(29rem, 73vh, 55rem);
+      margin-block: 1.55rem;
+      background: var(--paper);
+      border: 1px solid var(--line);
+      border-radius: .55rem;
+    }
     @media (min-width: 75rem) {
       .preview { position: relative; left: 50%; transform: translateX(-50%); width: min(100vw - 3rem, 112rem); }
     }
-    .scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; margin-top: 1rem; }
-    .scope { min-width: 0; padding: .85rem 1rem; border: 1px solid var(--line); background: var(--paper); border-radius: .67rem; }
-    .scope p { color: var(--subtle); margin-top: .3rem; font-size: .92rem; overflow-wrap: anywhere; }
-    .install-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .8rem; margin-top: 1rem; }
-    pre { margin: .72rem 0 0; overflow-x: auto; padding: .75rem .88rem; border-radius: .53rem; background: var(--terminal); color: var(--terminal-text); font-size: .82rem; line-height: 1.55; tab-size: 2; }
-    pre code { font-size: inherit; }
-    .install-help { margin-top: .65rem; color: var(--subtle); font-size: .88rem; overflow-wrap: anywhere; }
-    .site-footer { border-top: 1px solid var(--line); color: var(--subtle); }
-    .site-footer .container { padding-block: 1.25rem; font-size: .88rem; }
-    @media (max-width: 45rem) {
-      .container { width: min(100% - 1.5rem, 69rem); }
-      .hero, .install-grid { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
-      .preview { height: 29rem; }
+    .reading-tips, .scopes, .install-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: clamp(1rem, 4vw, 4rem); margin-top: 1.6rem; }
+    .scope { min-width: 0; padding-block: 1.4rem; border-top: 1px solid var(--line); }
+    .reading-tips p, .scope p { text-wrap: balance; color: var(--subtle); margin-top: .5rem; font-size: .98rem; overflow-wrap: anywhere; }
+    .install-card { min-width: 0; }
+    pre { margin: .95rem 0; overflow-x: auto; padding: 1.1rem; border-radius: .36rem; background: var(--terminal); color: var(--terminal-text); font-size: .88rem; line-height: 1.7; tab-size: 2; }
+    pre code { font-size: inherit; white-space: pre-wrap; overflow-wrap: anywhere; }
+    .install-help { color: var(--subtle); font-size: .95rem; overflow-wrap: anywhere; }
+    .install-help code { color: var(--ink); }
+    .foot-links a { color: inherit; text-decoration: none; }
+    .foot-links a:hover { text-decoration: underline; color: var(--accent); }
+    .site-footer .container { border-top: 1px solid var(--line); color: var(--subtle); padding-block: 1.55rem; font-size: .9rem; }
+    @media (max-width: 56rem) {
+      .prompt-card { display: block; padding: 1.1rem; }
+      .prompt-card .title-bar { display: flex; }
+      .prompt span { display: inline; }
+      .prompt { border: none; padding: 0; margin-top: .8rem; }
+      .lead { font-size: 1rem; }
     }
-    @media (max-width: 31rem) {
-      .scopes { grid-template-columns: minmax(0, 1fr); }
-      .site-nav { align-items: start; }
-      .site-nav ul { gap: .25rem .86rem; }
+    @media (max-width: 45rem) {
+      .container { width: min(100% - 2rem, 72rem); }
+      .hero { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr); gap: 0; padding-top: 2rem; }
+      .hero > div:first-child { display: contents; }
+      h1 { font-size: 8.8vw; grid-area: 1 / 1; }
+      .keypad { grid-area: 1 / 2; }
+      .lead, .links { grid-column: 1 / -1; margin-top: 1.1rem; }
+      .prompt-card { margin-top: 1.8rem; }
+      .reading-tips, .scopes, .install-grid { grid-template-columns: minmax(0, 1fr); }
+      .reading-tips, .install-grid { gap: 1.8rem; }
+      .preview { height: 29rem; }
+      .site-nav { padding-block: 1rem; }
+      .site-nav ul { width: 100%; justify-content: space-between; gap: .35rem .8rem; }
+      .block .action { padding: .45rem .6rem; font-size: .83rem; }
+    }
+    @media (max-width: 24rem) {
+      h1 { font-size: 8.55vw; }
+      .prompt-card { padding: .85rem; }
+      .prompt-card .title-bar { column-gap: .25rem; }
+      .copy { padding-inline: .4rem; }
+      .copy::before { display: none; }
+      .prompt-card h2 { font-size: .95rem; }
+      .block h2 { font-size: 1.3rem; }
+      .block h2::before { margin-right: .45rem; }
+    }
+    @media print {
+      pre { background: white; color: black; }
     }
   </style>
 </head>
 <body>
   <header class="site-header">
     <nav class="container site-nav" aria-label="页面导航">
-      <a class="brand" href="#top">Explain Code Changes</a>
+      <a class="brand" href="#top"><svg viewBox="0 0 36 30" aria-hidden="true"><path fill="var(--mark)" d="M8 0h6v8h8v6h-8v8H8v-8H0V8h8Z"/><path fill="currentColor" d="M18 21h18v6H18Z"/></svg>Explain Code Changes</a>
       <ul>
         <li><a href="#example">报告示例</a></li>
         <li><a href="#scope">解释范围</a></li>
@@ -116,19 +213,63 @@
   <main id="top" class="container">
     <section class="hero" aria-labelledby="page-title">
       <div>
-        <h1 id="page-title">按逻辑块解释代码变更</h1>
-        <p class="lead">打开报告先看关键行为怎么变，再点进相关代码核对。跨文件的改动按同一主题串起来，代码和说明左右对照，HTML 可以离线阅读。</p>
+        <h1 id="page-title"><span>按逻辑块</span>解释代码变更</h1>
+        <p class="lead">代码在左，解释在右。先看行为怎么变，再按主题追到不同文件里的实现。整份 HTML 报告可以离线阅读。</p>
         <div class="links">
           <a class="action primary" href="#install">安装 Skill</a>
           <a class="action" href="#example">试读报告</a>
         </div>
       </div>
+      <svg class="keypad" viewBox="0 0 560 400" aria-hidden="true" fill="none" stroke="#211f1b" stroke-width="2" stroke-linejoin="round">
+        <defs>
+          <!-- The two keycaps share the same axonometric projection. -->
+          <pattern id="hatch" width="5" height="5" patternUnits="userSpaceOnUse">
+            <path d="M-1 6 6-1M-1 1 1-1M4 6 6 4" stroke-width=".9"/>
+          </pattern>
+          <g id="cap">
+            <path fill="var(--side)" d="M-115-3Q-121-1-123 6L-143 60Q-146 68-137 73L-13 135Q0 141 13 135L137 73Q146 68 143 60L123 6Q121-1 115-3Z"/>
+            <path fill="var(--front)" stroke="none" d="M-115-2L-122 6-142 60Q-145 67-136 72L-13 134Q-5 138 0 137V42Z"/>
+            <path fill="url(#hatch)" stroke="none" opacity=".38" d="M0 62 117 3 122 6 142 60Q145 67 136 72L13 134Q8 137 0 137Z"/>
+            <path d="M-137 64-12 126Q0 132 12 126L137 64M0 64V127" opacity=".65" stroke-width="1.3"/>
+            <path fill="var(--top)" d="M-114-6-15-56Q0-63 15-56L114-6Q130 2 114 11L15 61Q0 68-15 61L-114 11Q-130 2-114-6Z"/>
+            <path d="M-111 0-13-50Q0-56 13-50L111 0" stroke="#fff" opacity=".52" stroke-width="1.8"/>
+            <path d="M-111 5-14 54Q0 61 14 54L111 5" opacity=".3" stroke-width="1.5"/>
+          </g>
+          <g id="vent" stroke-width="3.2" stroke-linecap="round">
+            <path d="M0 0v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7m6-10v7"/>
+          </g>
+        </defs>
+        <g stroke="currentColor" opacity=".32" stroke-width="1.2">
+          <path d="M15 227 418 25M131 382 545 175M66 151 516 376M242 28 545 179" stroke-dasharray="5 6"/>
+          <path d="M9 230h12m-6-6v12M412 25h12m-6-6v12M125 382h12m-6-6v12M510 376h12m-6-6v12M539 177h12m-6-6v12"/>
+        </g>
+        <path fill="url(#hatch)" stroke="none" opacity=".6" d="M52 296 371 136 556 228 235 389Z"/>
+        <path fill="#24231f" d="M51 262V283Q51 289 60 293L185 356Q200 363 215 356L504 211Q513 207 513 200V185Z"/>
+        <path fill="#cbc7bc" d="M30 244V271Q30 280 42 286L184 357Q201 365 218 357L516 208Q528 202 528 193V166Z"/>
+        <path fill="#f3f0e6" stroke="none" d="M31 244V271Q31 279 43 285L184 356Q194 360 201 360V309Z"/>
+        <path fill="url(#hatch)" opacity=".35" stroke="none" d="M201 329V360Q209 360 218 356L516 207Q527 201 527 193V166Z"/>
+        <path d="M31 265Q31 273 44 279L185 349Q201 357 217 349L515 200Q527 194 527 187" stroke-width="1.4"/>
+        <path fill="#fffdf6" d="M42 232 340 83Q357 75 374 83L516 154Q540 166 516 178L218 327Q201 335 184 327L42 256Q18 244 42 232Z"/>
+        <path fill="#211f1b" d="M54 237 345 91Q357 85 369 91L502 158Q518 166 502 174L213 319Q201 325 189 319L54 251Q40 244 54 237Z"/>
+        <use href="#vent" x="408" y="248"/>
+        <g transform="translate(71 286) skewY(26.565)" stroke-width="2.5">
+          <path d="M0 0h10m-5-5V5M15 0h10"/>
+        </g>
+        <g transform="translate(357 91)" style="--top:#373633;--front:#282724;--side:#171715">
+          <use href="#cap"/>
+          <path fill="#fffdf5" stroke="none" transform="matrix(1 .5 -1 .5 0 2)" d="M-34-9H34V9H-34Z"/>
+        </g>
+        <g transform="translate(201 169)" style="--top:#ff5628;--front:#f6481d;--side:#cf3411">
+          <use href="#cap"/>
+          <path fill="#fffdf5" stroke="none" transform="matrix(1 .5 -1 .5 0 2)" d="M-9-38H9V-9H38V9H9V38H-9V9H-38V-9H-9Z"/>
+        </g>
+      </svg>
       <div class="prompt-card">
         <div class="title-bar">
           <h2>在 Agent 对话中调用</h2>
           <button class="copy" type="button" data-copy="example-prompt" hidden>复制提示词</button>
         </div>
-        <p id="example-prompt" class="prompt">用 explain-code-changes 解释当前所有未提交改动。按逻辑块讲清行为变化，生成代码与说明并排的 HTML。</p>
+        <p id="example-prompt" class="prompt">用 explain-code-changes 解释当前所有未提交改动。<span>按逻辑块讲清行为变化，生成代码与说明并排的 HTML。</span></p>
       </div>
     </section>
 
@@ -137,10 +278,18 @@
         <h2 id="example-title">交互式报告示例</h2>
         <a href="./example.html" class="action">全宽打开报告</a>
       </div>
-      <p class="section-copy">点击「只有空格的标签也会回退」，分别查看入口如何处理引用键和渲染规则如何兜底。示例是刷新后的报告，可以看到新增、更新和沿用的说明。</p>
+      <p class="section-copy">如果标签只含空格，导出的单元格会显示什么？点开第一个主题下的两个链接，从请求入口看到最终的渲染规则。</p>
       <iframe class="preview" src="./example.html" title="按逻辑块解释代码变更的报告示例" loading="lazy" sandbox="allow-scripts"></iframe>
-      <p class="section-copy">常规导入、服务装配、例行测试和文档改动可合并或折叠。所有变更仍可在报告中核对，展开即可看完整差异。写法的理由有依据时会标明，推测出的动机也会标明。需要时可单独要求某一块或指定范围的逐行说明。</p>
-      <p class="section-copy">代码又改了一轮，可以让 Agent 按相同范围刷新上一份报告。保留原 HTML，刷新后重点看本次新增和更新的结论。</p>
+      <div class="reading-tips">
+        <div>
+          <h3>想核对每一处改动？</h3>
+          <p>常规导入、服务装配、测试和文档可以合并或折叠。展开「查看完整差异」就能核对原文，也可以让 Agent 逐行解释指定范围。报告会区分有依据的原因和推测。</p>
+        </div>
+        <div>
+          <h3>代码又改了一轮？</h3>
+          <p>保留原来的 HTML，告诉 Agent「按相同范围刷新上一份报告」。示例里标了「本次新增」「本次更新」和「沿用说明」，优先读前两类即可。</p>
+        </div>
+      </div>
     </section>
 
     <section id="scope" class="block" aria-labelledby="scope-title">
@@ -167,7 +316,7 @@
 
     <section id="install" class="block" aria-labelledby="install-title">
       <h2 id="install-title">安装 Agent Skill</h2>
-      <p class="section-copy">适用于支持 Agent Skills 的客户端。生成报告需要 Git 和 Python 3.9 或更新版本，通过 npm 安装需要 Node.js 18 或更新版本。</p>
+      <p class="section-copy">适用于支持 Agent Skills 的客户端。生成报告需要 Python 3.9+，读取仓库改动需要 Git。通过 npm 安装还需要 Node.js 18+。</p>
       <div class="install-grid">
         <article class="install-card">
           <div class="title-bar">
