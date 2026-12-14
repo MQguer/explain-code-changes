@@ -10,6 +10,8 @@ import subprocess
 import sys
 
 
+from report_state import workspace_id, workspace_root
+
 HUNK = re.compile(r"^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@(.*)$")
 PATCH_OPTIONS = (
     "--no-color", "--no-ext-diff", "--no-textconv", "--no-relative",
@@ -450,7 +452,10 @@ def patches(inputs):
             file = Path(path)
             data = file.read_bytes()
             label = file.name
-        groups.append(group(label, "PATCH_BASE", "PATCH_RESULT", read_patch(data)))
+        record = group(label, "PATCH_BASE", "PATCH_RESULT", read_patch(data))
+        if path != "-":
+            record["source"] = workspace_id(file)
+        groups.append(record)
     return groups
 
 
@@ -528,6 +533,7 @@ def main():
     try:
         notes = []
         if args.mode == "patch":
+            repo = workspace_root(args.repo)
             groups = patches(args.inputs)
             scope = "指定补丁或变更列表"
         elif args.mode == "lines":
@@ -557,7 +563,8 @@ def main():
         if not any(item["files"] for item in groups):
             notes.append("所选范围内没有变更")
         assign_ids(groups)
-        json.dump({"scope": scope, "groups": groups, "notes": notes},
+        origin = {"workspace": workspace_id(repo), "mode": args.mode}
+        json.dump({"scope": scope, "groups": groups, "notes": notes, "origin": origin},
                   sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write("\n")
     except (CollectError, OSError, ValueError) as error:

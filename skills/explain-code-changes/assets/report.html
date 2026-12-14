@@ -68,6 +68,20 @@
   .view-controls button:hover { color: var(--accent); }
   .view-controls button[aria-pressed="true"] { background: var(--accent-bg); color: var(--accent); font-weight: 700; }
   .layout { padding-block: 1.15rem 4rem; }
+  .change-guide { margin-bottom: 1.2rem; }
+  .change-guide h2 { font-size: 1rem; margin-bottom: 0.5rem; }
+  .change-topics, .change-topic ul { list-style: none; margin: 0; padding: 0; }
+  .change-topics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: 0.65rem; }
+  .change-topic { min-width: 0; padding: 0.75rem 0.95rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.55rem; }
+  .change-topic h3 { font-size: 0.98rem; }
+  .change-topic p { margin-top: 0.2rem; }
+  .change-topic ul { display: flex; flex-wrap: wrap; gap: 0.3rem 0.95rem; margin-top: 0.4rem; }
+  .change-topic a { display: inline-flex; flex-wrap: wrap; gap: 0.1rem 0.42rem; align-items: baseline; font-size: 0.83rem; overflow-wrap: anywhere; }
+  .change-topic h3 a { display: inline; color: inherit; font-size: inherit; }
+  .change-topic a span { color: var(--muted); }
+  .refresh-status { display: inline-block; padding: 0.05rem 0.4rem; border-radius: 0.3rem; background: var(--accent-bg); color: var(--accent); font-size: 0.75rem; font-weight: 650; white-space: nowrap; }
+  .refresh-status.is-new { background: var(--add); color: var(--add-ink); }
+  .refresh-status.is-reused { background: var(--surface); color: var(--muted); }
   .directory { margin-bottom: 1.15rem; }
   .directory summary, .file-diff > summary, .pair-context > summary { width: fit-content; cursor: pointer; color: var(--accent); font-weight: 650; }
   .toc { max-height: min(40vh, 20rem); overflow: auto; margin-top: 0.55rem; padding: 0.4rem 0.85rem; background: var(--surface); border: 1px solid var(--line); border-radius: 0.45rem; }
@@ -210,6 +224,7 @@
     </div>
   </header>
   <div class="shell layout">
+    $topics
     <details class="directory">
       <summary>文件目录</summary>
       <nav class="toc" aria-label="文件目录">$toc</nav>
@@ -243,5 +258,6 @@
     setView(document.body.dataset.view);
     controls.hidden = false;
   </script>
+  $state
 </body>
 </html>

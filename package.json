@@ -1,6 +1,6 @@
 {
   "name": "@gagerain/explain-code-changes",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "An Agent Skill that explains code changes by logical block in an offline HTML report.",
   "license": "MIT",
   "engines": {
@@ -17,6 +17,8 @@
     "skills/explain-code-changes/references/report.md",
     "skills/explain-code-changes/references/scope.md",
     "skills/explain-code-changes/scripts/collect.py",
+    "skills/explain-code-changes/scripts/refresh.py",
+    "skills/explain-code-changes/scripts/report_state.py",
     "skills/explain-code-changes/scripts/render.py"
   ],
   "keywords": [

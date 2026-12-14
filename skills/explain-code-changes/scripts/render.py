@@ -13,6 +13,8 @@ from string import Template
 import sys
 from tempfile import NamedTemporaryFile
 
+from report_state import dependency_path, report_state
+
 
 TEMPLATE = Path(__file__).resolve().parent.parent / "assets" / "report.html"
 VIEWS = ("paired", "split", "unified", "reading")
@@ -32,6 +34,11 @@ OMISSION_LABELS = {
 SAFE_ID = re.compile(r"[A-Za-z][A-Za-z0-9_-]*")
 FLUENT_CALL = re.compile(r"^\s*(?:\?\.|\.)[A-Za-z_$][\w$]*\s*\(")
 SQL_PREDICATE = re.compile(r"^\s*(WHERE|ON|AND|OR)\b", re.IGNORECASE)
+ASSIGNMENT = re.compile(r"^\s*(?:[\w.<>,?\[\]$]+\s+)*([A-Za-z_$][\w$]*)\s*=(?!=)")
+STATEMENT_WORD = re.compile(r"^\s*(return|yield|throw|raise|else\s+if|if|elif|while|WHERE|ON|AND|OR)\b")
+CALL_TARGET = re.compile(r"^\s*([A-Za-z_$][\w$.]*)\s*\(")
+QUOTED_TEXT = re.compile(r'''"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'|//.*$|#.*$''')
+REFRESH_LABELS = {"new": "本次新增", "updated": "本次更新", "reused": "沿用说明"}
 
 
 @dataclass
@@ -113,6 +120,10 @@ def validate_snapshot(snapshot):
     string_value(snapshot.get("scope"), "scope")
     for note in list_value(snapshot.get("notes"), "notes"):
         string_value(note, "notes[]")
+    if "origin" in snapshot:
+        origin = object_value(snapshot["origin"], "origin")
+        for field in ("workspace", "mode"):
+            string_value(origin.get(field), f"origin.{field}", nonblank=True)
 
     used_ids = set()
     index = SnapshotIndex({}, {}, {}, [])
@@ -120,6 +131,8 @@ def validate_snapshot(snapshot):
         object_value(group, "变更组")
         for field in ("label", "old_ref", "new_ref"):
             string_value(group.get(field), f"变更组.{field}")
+        if "source" in group:
+            string_value(group["source"], "变更组.source", nonblank=True)
         for file in list_value(group.get("files"), "变更组.files"):
             identifier = claim_id(object_value(file, "文件"), "文件", used_ids)
             file_items = index.files[identifier] = []
@@ -219,6 +232,10 @@ def validate_analysis(analysis, index):
             raise ValueError(f"{field}.ids 至少需要一条变更行或指定行")
         body = string_value(block.get("text"), f"{field}.text", nonblank=True)
         title = string_value(block.get("title", ""), f"{field}.title")
+        if "depends_on" in block:
+            for dependency in list_value(block["depends_on"], f"{field}.depends_on"):
+                if dependency_path(dependency) is None:
+                    raise ValueError(f"{field}.depends_on 只接受仓库内的相对文件路径")
         file_ids = set()
         for identifier in ids:
             string_value(identifier, f"{field}.ids[]", nonblank=True)
@@ -263,7 +280,32 @@ def validate_analysis(analysis, index):
     if missing:
         raise ValueError(f"覆盖缺少 {len(missing)} 项变更行或文件事件 ({listed_ids(missing)})")
     validate_annotations(object_value(analysis.get("hunks", {}), "hunks"), index, coverage.explained)
+    validate_topics(analysis.get("topics", []), coverage)
+    for identifier, status in object_value(analysis.get("refresh", {}), "refresh").items():
+        if identifier not in leaves or string_value(status, f"refresh.{identifier}") not in REFRESH_LABELS:
+            raise ValueError(f"refresh.{identifier} 包含未知 ID 或状态")
     return coverage
+
+
+def validate_topics(topics, coverage):
+    for number, topic in enumerate(list_value(topics, "topics"), 1):
+        field = f"topics[{number}]"
+        object_value(topic, field)
+        for key in ("title", "impact"):
+            string_value(topic.get(key), f"{field}.{key}", nonblank=True)
+        links = list_value(topic.get("links"), f"{field}.links")
+        if not links:
+            raise ValueError(f"{field}.links 至少需要一个代码说明链接")
+        seen = set()
+        for link in links:
+            object_value(link, f"{field}.links[]")
+            identifier = string_value(link.get("id"), f"{field}.links[].id", nonblank=True)
+            string_value(link.get("role"), f"{field}.links[].role", nonblank=True)
+            if identifier not in coverage.explained:
+                raise ValueError(f"{field} 指向没有正文说明的 ID {identifier!r}")
+            if identifier in seen:
+                raise ValueError(f"{field} 包含重复链接 {identifier!r}")
+            seen.add(identifier)
 
 
 def outline(index):
@@ -274,6 +316,7 @@ def outline(index):
         "blocks": [{"ids": ids, "text": ""} for ids in index.hunks.values() if ids],
         "explanations": {identifier: "" for identifier in index.events},
         "omissions": {},
+        "topics": [],
     }
 
 
@@ -307,6 +350,72 @@ def report_toc(groups):
     if items:
         return f'<ol class="toc-list">{"".join(items)}</ol>'
     return '<p class="empty-state">所选范围没有文件变更。</p>'
+
+
+def refresh_badge(identifiers, refresh):
+    statuses = {refresh.get(identifier) for identifier in identifiers}
+    for status in ("updated", "new", "reused"):
+        if status in statuses:
+            return f'<span class="refresh-status is-{status}">{REFRESH_LABELS[status]}</span>'
+    return ""
+
+
+def fallback_topics(groups, annotations, coverage, refresh):
+    choices = []
+    seen = set()
+    for group in groups:
+        for file in group["files"]:
+            for hunk in file["hunks"]:
+                location = hunk_location(hunk, annotations.get(hunk["id"], {}))
+                for row in hunk["rows"]:
+                    identifier = row["id"]
+                    explanation = coverage.explained.get(identifier)
+                    if not explanation or explanation.anchor in seen:
+                        continue
+                    seen.add(explanation.anchor)
+                    position = f'新行 {row["new"]}' if row["new"] is not None else f'旧行 {row["old"]}'
+                    choices.append({
+                        "title": explanation.title or location,
+                        "impact": "",
+                        "links": [{"id": identifier, "role": position}],
+                    })
+    choices.sort(key=lambda topic: refresh.get(topic["links"][0]["id"]) == "reused")
+    return choices[:5]
+
+
+def report_topics(groups, analysis, coverage, index):
+    refresh = analysis.get("refresh", {})
+    topics = analysis.get("topics") or fallback_topics(groups, analysis.get("hunks", {}), coverage, refresh)
+    if not topics:
+        return ""
+
+    files = {identifier: file for group in groups for file in group["files"] for identifier in index.files[file["id"]]}
+    items = []
+    for topic in topics:
+        links = []
+        seen = set()
+        for member in topic["links"]:
+            identifier = member["id"]
+            anchor = coverage.explained[identifier].anchor
+            if anchor in seen:
+                continue
+            seen.add(anchor)
+            links.append(
+                f'<li><a href="#{anchor}">{prose(member["role"])}'
+                f'<span>{file_title(files[identifier])}</span></a></li>'
+            )
+        badge = refresh_badge((member["id"] for member in topic["links"]), refresh)
+        first = coverage.explained[topic["links"][0]["id"]].anchor
+        impact = f'<p>{prose(topic["impact"])}</p>' if topic["impact"] else ""
+        items.append(
+            f'<li class="change-topic"><h3><a href="#{first}">{prose(topic["title"])}</a> {badge}</h3>'
+            f'{impact}<ul>{"".join(links)}</ul></li>'
+        )
+    return (
+        '<nav class="change-guide" aria-labelledby="change-guide-title">'
+        '<h2 id="change-guide-title">变更导览</h2>'
+        f'<ul class="change-topics">{"".join(items)}</ul></nav>'
+    )
 
 
 def report_stats(groups, coverage):
@@ -349,21 +458,24 @@ def group_refs(group):
     return ""
 
 
+def explained_side(row, side):
+    return (
+        row["kind"] == "add" and side == "new"
+        or row["kind"] == "delete" and side == "old"
+        or row["kind"] == "selected" and (side == "new" or row["new"] is None)
+    )
+
+
 def line_cell(row, side, view, coverage):
     number = row[side] if row is not None else None
     if number is None:
         return '<td class="diff-line is-empty"></td>'
     kind = row["kind"]
     label = ROW_LABELS[kind][1]
-    actionable = (
-        kind == "add" and side == "new"
-        or kind == "delete" and side == "old"
-        or kind == "selected" and (side == "new" or row["new"] is None)
-    )
     value = str(number)
     anchor = ""
     recorded = ""
-    if actionable:
+    if explained_side(row, side):
         identifier = row["id"]
         explanation = coverage.explained.get(identifier)
         if explanation:
@@ -476,7 +588,8 @@ def explanation_links(rows, source_only):
     links = []
     for kind, side, label in labels:
         numbered = sorted(
-            (row[side], row["id"]) for row in rows if row["kind"] == kind and row[side] is not None
+            (row[side], row["id"]) for row in rows
+            if row["kind"] == kind and row[side] is not None and explained_side(row, side)
         )
         for span, identifier in line_ranges(numbered):
             value = f"{label} {span}"
@@ -540,6 +653,49 @@ def singleton_runs(rows, single_lines, omitted):
         yield run
 
 
+def statement_key(text):
+    for kind, pattern in (("keyword", STATEMENT_WORD), ("assignment", ASSIGNMENT), ("call", CALL_TARGET)):
+        match = pattern.match(text)
+        if match:
+            return kind, match[1]
+    return None
+
+
+def statements(rows):
+    chunks = []
+    for row in rows:
+        if chunks and continues_expression(chunks[-1][-1], [], row):
+            chunks[-1].append(row)
+        else:
+            chunks.append([row])
+
+    statements_with_keys = []
+    for chunk in chunks:
+        key = statement_key(chunk[0]["text"])
+        if statements_with_keys and len(statements_with_keys[-1][0]) == 1:
+            previous, previous_key = statements_with_keys[-1]
+            if previous_key and previous_key[0] == "assignment" and previous_key != key:
+                name = previous_key[1]
+                pattern = rf"(?<![\w$.]){re.escape(name)}(?![\w$])"
+                if any(re.search(pattern, QUOTED_TEXT.sub("", row["text"])) for row in chunk):
+                    chunk = statements_with_keys.pop()[0] + chunk
+        statements_with_keys.append((chunk, key))
+    return statements_with_keys
+
+
+def related_operations(rows):
+    chunks = [(kind, chunk, key) for kind, block in groupby(rows, key=lambda row: row["kind"])
+              for chunk, key in statements(block)]
+    counts = Counter((kind, key) for kind, _, key in chunks if key and kind in ("add", "delete"))
+    replacements = {key: chunk for kind, chunk, key in chunks if kind == "add" and key
+                    and counts["add", key] == counts["delete", key] == 1}
+    for kind, chunk, key in chunks:
+        if key not in replacements or kind == "selected":
+            yield chunk
+        elif kind == "delete":
+            yield chunk + replacements[key]
+
+
 def merge_adjacent_line_explanations(groups, coverage):
     sizes = Counter(explanation.anchor for explanation in coverage.explained.values())
     single_lines = {
@@ -550,8 +706,9 @@ def merge_adjacent_line_explanations(groups, coverage):
     for group in groups:
         for file in group["files"]:
             for hunk in file["hunks"]:
-                for rows in singleton_runs(hunk["rows"], single_lines, coverage.omitted):
-                    ids = [row["id"] for row in rows]
+                runs = singleton_runs(hunk["rows"], single_lines, coverage.omitted)
+                for operation in (operation for rows in runs for operation in related_operations(rows)):
+                    ids = [row["id"] for row in operation]
                     if len(ids) < 2:
                         continue
                     notes = dict.fromkeys(coverage.explained[identifier].text.strip() for identifier in ids)
@@ -585,7 +742,7 @@ def hunk_location(hunk, annotation):
     return annotation.get("location") or hunk["hint"] or "变更片段"
 
 
-def report_pairs(hunks, annotations, source_only, coverage):
+def report_pairs(hunks, annotations, source_only, coverage, refresh):
     cards = {}
     for hunk in hunks:
         rows = hunk["rows"]
@@ -624,11 +781,12 @@ def report_pairs(hunks, annotations, source_only, coverage):
             f'<p>{prose(paragraph)}</p>'
             for paragraph in re.split(r"\r?\n[ \t]*\r?\n", explanation.text.strip()) if paragraph
         )
+        badge = refresh_badge((row["id"] for row in block_rows), refresh)
         details = f'<details class="pair-context"><summary>依据与上下文</summary>{"".join(context)}</details>' if context else ""
         pairs.append(
             f'<article class="review-pair">{code}'
             f'<section class="pair-note" id="{explanation.anchor}" aria-label="变更说明">'
-            f'{heading}<div class="explanation-label">{links}</div>'
+            f'{heading}<div class="explanation-label">{badge}{links}</div>'
             f'{paragraphs}{details}</section></article>'
         )
     return f'<div class="paired-file">{"".join(pairs)}</div>' if pairs else ""
@@ -683,11 +841,11 @@ def report_hunk(hunk, annotation, source_only, coverage):
     )
 
 
-def report_file_hunks(hunks, annotations, coverage, view):
+def report_file_hunks(hunks, annotations, coverage, view, refresh):
     rows = [row for hunk in hunks for row in hunk["rows"]]
     source_only = any(row["kind"] == "selected" for row in rows) and all(row["old"] is None for row in rows)
     complete = "".join(report_hunk(hunk, annotations.get(hunk["id"], {}), source_only, coverage) for hunk in hunks)
-    pairs = report_pairs(hunks, annotations, source_only, coverage)
+    pairs = report_pairs(hunks, annotations, source_only, coverage, refresh)
     if not pairs:
         return complete
     open_attr = " open" if view != "paired" else ""
@@ -697,7 +855,7 @@ def report_file_hunks(hunks, annotations, coverage, view):
     )
 
 
-def report_events(events, coverage):
+def report_events(events, coverage, refresh):
     if not events:
         return ""
     parts = ['<section class="file-events"><h4>文件事件</h4><ul>']
@@ -707,7 +865,7 @@ def report_events(events, coverage):
         explanation = coverage.explained.get(identifier)
         anchor = explanation.anchor if explanation else f"event-{identifier}"
         if explanation:
-            description += f'<p>{prose(explanation.text)}</p>'
+            description += f' {refresh_badge((identifier,), refresh)}<p>{prose(explanation.text)}</p>'
         else:
             category = OMISSION_LABELS[coverage.omitted[identifier]]
             description += f' <span class="omission-note">仅记录 · {category}</span>'
@@ -716,7 +874,7 @@ def report_events(events, coverage):
     return "".join(parts)
 
 
-def report_content(groups, annotations, coverage, snapshot_index, view):
+def report_content(groups, annotations, coverage, snapshot_index, view, refresh):
     content = []
     for index, group in enumerate(groups, start=1):
         label = escape(group["label"] or f"变更组 {index}")
@@ -739,8 +897,8 @@ def report_content(groups, annotations, coverage, snapshot_index, view):
                     f'<section id="file-{identifier}" class="change-file">',
                     f'<header class="file-heading"><h3>{file_title(file)}</h3></header>',
                 ]
-            content.append(report_events(file["events"], coverage))
-            content.append(report_file_hunks(file["hunks"], annotations, coverage, view))
+            content.append(report_events(file["events"], coverage, refresh))
+            content.append(report_file_hunks(file["hunks"], annotations, coverage, view, refresh))
             content.append("</details>" if collapsed else "</section>")
         if not group["files"]:
             content.append('<p class="empty-state">此变更组没有文件变更。</p>')
@@ -750,7 +908,7 @@ def report_content(groups, annotations, coverage, snapshot_index, view):
     return "\n".join(content)
 
 
-def render(snapshot, analysis, view, coverage, index, keep_line_details=False):
+def render(snapshot, analysis, view, coverage, index, keep_line_details=False, state=""):
     groups = snapshot["groups"]
     if not keep_line_details:
         coverage = merge_adjacent_line_explanations(groups, coverage)
@@ -762,8 +920,10 @@ def render(snapshot, analysis, view, coverage, index, keep_line_details=False):
         view=escape(view),
         stats=report_stats(groups, coverage),
         notes=report_notes(snapshot["notes"]),
+        topics=report_topics(groups, analysis, coverage, index),
         toc=report_toc(groups),
-        content=report_content(groups, analysis.get("hunks", {}), coverage, index, view),
+        content=report_content(groups, analysis.get("hunks", {}), coverage, index, view, analysis.get("refresh", {})),
+        state=state,
     )
 
 
@@ -789,6 +949,8 @@ def main():
     parser.add_argument("-o", "--output", type=Path)
     parser.add_argument("--view", choices=VIEWS, default="paired")
     parser.add_argument("--keep-line-details", action="store_true", help="保留分析中已拆成单行的说明")
+    parser.add_argument("--repo", type=Path, default=Path("."), help="用来核对报告所引用依赖的仓库或工作区")
+    parser.add_argument("--no-refresh-state", action="store_true", help="生成不包含刷新数据的 HTML")
     args = parser.parse_args()
     if args.outline and (args.analysis is not None or args.output is not None):
         parser.error("--outline 只接收快照，并将 JSON 输出到标准输出")
@@ -805,7 +967,8 @@ def main():
             raise ValueError("输出路径必须与快照、分析和模板路径不同")
         analysis = read_json(args.analysis)
         coverage = validate_analysis(analysis, index)
-        html = render(snapshot, analysis, args.view, coverage, index, keep_line_details=args.keep_line_details)
+        state = "" if args.no_refresh_state else report_state(snapshot, analysis, args.repo)
+        html = render(snapshot, analysis, args.view, coverage, index, keep_line_details=args.keep_line_details, state=state)
         write_report(args.output, html)
     except (OSError, ValueError) as exc:
         print(f"render.py: {exc}", file=sys.stderr)

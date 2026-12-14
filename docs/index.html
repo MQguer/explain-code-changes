@@ -117,7 +117,7 @@
     <section class="hero" aria-labelledby="page-title">
       <div>
         <h1 id="page-title">按逻辑块解释代码变更</h1>
-        <p class="lead">选定一组改动，让 Agent 结合项目代码讲清关键逻辑为什么变、运行时会发生什么。结果是一份可离线打开的 HTML，带旧新代码、方法位置和附近上下文。</p>
+        <p class="lead">打开报告先看关键行为怎么变，再点进相关代码核对。跨文件的改动按同一主题串起来，代码和说明左右对照，HTML 可以离线阅读。</p>
         <div class="links">
           <a class="action primary" href="#install">安装 Skill</a>
           <a class="action" href="#example">试读报告</a>
@@ -137,9 +137,10 @@
         <h2 id="example-title">交互式报告示例</h2>
         <a href="./example.html" class="action">全宽打开报告</a>
       </div>
-      <p class="section-copy">示例把相隔多处的调用方与兜底方法放在一张卡片里，另一条去重规则单独说明。桌面上代码和说明并排，完整差异可按文件展开。</p>
+      <p class="section-copy">点击「只有空格的标签也会回退」，分别查看入口如何处理引用键和渲染规则如何兜底。示例是刷新后的报告，可以看到新增、更新和沿用的说明。</p>
       <iframe class="preview" src="./example.html" title="按逻辑块解释代码变更的报告示例" loading="lazy" sandbox="allow-scripts"></iframe>
       <p class="section-copy">常规导入、服务装配、例行测试和文档改动可合并或折叠。所有变更仍可在报告中核对，展开即可看完整差异。写法的理由有依据时会标明，推测出的动机也会标明。需要时可单独要求某一块或指定范围的逐行说明。</p>
+      <p class="section-copy">代码又改了一轮，可以让 Agent 按相同范围刷新上一份报告。保留原 HTML，刷新后重点看本次新增和更新的结论。</p>
     </section>
 
     <section id="scope" class="block" aria-labelledby="scope-title">
