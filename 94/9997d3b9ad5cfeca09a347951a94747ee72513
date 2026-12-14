@@ -1,0 +1,53 @@
+skills/explain-code-changes/references/scope.md
+  s_d3b14ef4bbc3a1::t_50e72a65921072 41-42
+package.json
+  s_d3b14ef4bbc3a1::t_50e72a65921072 3,20-21
+skills/explain-code-changes/references/report.md
+  s_d3b14ef4bbc3a1::t_50e72a65921072 8,15-17,36,45-48,66-77
+  s_d3b14ef4bbc3a1::t_7705e6d91f0078 78
+skills/explain-code-changes/SKILL.md
+  s_d3b14ef4bbc3a1::t_50e72a65921072 30-31,35,38-41
+skills/explain-code-changes/scripts/collect.py
+  s_d3b14ef4bbc3a1::t_28b9e58b122466 13-14,455-458,536,566-567
+skills/explain-code-changes/scripts/render.py
+  s_d3b14ef4bbc3a1::t_c18177875b843e 40,376,380,680
+  s_d3b14ef4bbc3a1::t_59e82ae36e41c1 306-307,355-375,377-378,381-407,410,413-420,745,784,789,844,848,858,868,877,900-901,923,925
+  s_d3b14ef4bbc3a1::t_51925f59f8faa0 379,409,412,656-679,681-698,709-711
+  s_d3b14ef4bbc3a1::t_7360eda7860fda 408,411
+  s_d3b14ef4bbc3a1::t_03ac245e1c1273 461-468,478,591-592
+  s_d3b14ef4bbc3a1::t_d0bc0cd25d32ea 37-39,41,235-236,238,283-286,290-305,308-310,319
+  s_d3b14ef4bbc3a1::t_8586a7ccddffb4 16,123-126,134-135,237,911,926,952-953,970-971
+  s_d3b14ef4bbc3a1::t_2363774b8f43d6 17
+README.md
+  s_d3b14ef4bbc3a1::t_c18177875b843e 43-45
+docs/index.html
+  s_d3b14ef4bbc3a1::t_c18177875b843e 120,140,143
+skills/explain-code-changes/scripts/report_state.py
+  s_d3b14ef4bbc3a1::t_c18177875b843e 44
+  s_d3b14ef4bbc3a1::t_7705e6d91f0078 139
+  s_d3b14ef4bbc3a1::t_28b9e58b122466 1-43,45-138,140-147
+skills/explain-code-changes/scripts/refresh.py
+  s_d3b14ef4bbc3a1::t_b694ce0116d775 1-89,92-138,142-176
+  s_d3b14ef4bbc3a1::t_03ac245e1c1273 90-91,139-141
+docs/example.html
+  s_d3b14ef4bbc3a1::t_c893ec509089fc 6,71-84,212-214,216,227,230,235,237,239,241-242,244-258,286
+skills/explain-code-changes/assets/report.html
+  s_d3b14ef4bbc3a1::t_9a8d732404a336 71-79,81-84,227,261
+  s_d3b14ef4bbc3a1::t_7360eda7860fda 80
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "949997d3b9ad5cfeca09a347951a94747ee72513",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.2-sol"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
