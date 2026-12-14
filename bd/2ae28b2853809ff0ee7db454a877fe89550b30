@@ -1,0 +1,24 @@
+README.md
+  s_d3b14ef4bbc3a1::t_77de6c4c762823 11,20,71,76,86,101-102,104,112
+  s_d3b14ef4bbc3a1::t_a4794e06928a83 5,18,63,98
+  s_d3b14ef4bbc3a1::t_783a6d66e0305f 81
+  s_d3b14ef4bbc3a1::t_df91d8811cae4e 3,7,9,13-16,22,24,26,28,30-32,34-35,37,39-41,43-48,50,52,54-55,57,59-61,65-68,72-75,77-80,82-85,87-97,99-100,103,105-108,110
+  s_d3b14ef4bbc3a1::t_1f758750f0f6a8 62
+  s_d3b14ef4bbc3a1::t_1a5f468492570b 64
+---
+{
+  "schema_version": "authorship/3.0.0",
+  "git_ai_version": "1.7.7",
+  "base_commit_sha": "bd2ae28b2853809ff0ee7db454a877fe89550b30",
+  "prompts": {},
+  "sessions": {
+    "s_d3b14ef4bbc3a1": {
+      "agent_id": {
+        "tool": "codex",
+        "id": "01a26979-ad15-7263-957d-a3ac017542fd",
+        "model": "gpt-6.3-astra"
+      },
+      "human_author": "renguiqi.1 <renguiqi.1@jd.com>"
+    }
+  }
+}
